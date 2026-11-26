@@ -191,16 +191,17 @@ let diffKey = 'normal';
 const D = () => DIFFS[diffKey];
 
 const LEVELS = [
-  // canUpgrade gates upgrades (for you and the AI); forts = share of tower nodes on the map
-  { name: 'First Steps',   n: 7,  en: 1, ai: 0.0,  bonus: 0,  forts: 0,    canUpgrade: false,
+  // canUpgrade gates upgrades (for you and the AI); forts = share of tower nodes on the map;
+  // loops = how many road loops are kept (0 = a tree: one route between castles, so only one front). Omitted = all.
+  { name: 'First Steps',   n: 7,  en: 1, ai: 0.0,  bonus: 0,  forts: 0,    canUpgrade: false, loops: 0,
     tip: 'Tap your castle, then a building connected by road, to send troops. Capture every enemy building.' },
-  { name: 'Crossroads',    n: 9,  en: 1, ai: 0.2,  bonus: 3,  forts: 0,    canUpgrade: true,
+  { name: 'Crossroads',    n: 9,  en: 1, ai: 0.2,  bonus: 3,  forts: 0,    canUpgrade: true,  loops: 0,
     tip: 'NEW: Upgrades. Select a building and tap the gold ▲ above it for more production and defense.' },
-  { name: 'Iron Hills',    n: 10, en: 1, ai: 0.4,  bonus: 6,  forts: 0.25, canUpgrade: true,
+  { name: 'Iron Hills',    n: 10, en: 1, ai: 0.4,  bonus: 6,  forts: 0.25, canUpgrade: true,  loops: 1,
     tip: 'NEW: Towers. They defend at 1.5x, so bring extra troops.' },
-  { name: 'Twin Threat',   n: 12, en: 2, ai: 0.35, bonus: 4,  forts: 0.2,  canUpgrade: true,
+  { name: 'Twin Threat',   n: 12, en: 2, ai: 0.35, bonus: 4,  forts: 0.2,  canUpgrade: true,  loops: 3,
     tip: 'Two enemies now! Upgrade your front line and watch both flanks.' },
-  { name: 'Fortress Line', n: 13, en: 1, ai: 0.6,  bonus: 10, forts: 0.5,  canUpgrade: true },
+  { name: 'Fortress Line', n: 13, en: 1, ai: 0.6,  bonus: 10, forts: 0.5,  canUpgrade: true,  loops: 6 },
   { name: 'Pincer',        n: 14, en: 2, ai: 0.6,  bonus: 8,  forts: 0.2,  canUpgrade: true },
   { name: 'Wildlands',     n: 16, en: 2, ai: 0.75, bonus: 12, forts: 0.3,  canUpgrade: true },
   { name: 'Three Crowns',  n: 17, en: 3, ai: 0.7,  bonus: 8,  forts: 0.2,  canUpgrade: true },
@@ -251,16 +252,21 @@ function genLevel(li) {
     else troops = 14 + Math.floor(rnd() * 10) + li * 3;
     nodes.push(makeNode(type, x, y, 0, troops));
   }
+  if (L.forts > 0 && !nodes.some(n => n.type === 'fort')) {  // a level that has towers always shows at least one
+    const v = nodes.filter(n => n.owner === 0).sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2))[0];
+    if (v) { v.type = 'fort'; v.troops = 18 + li * 3; }
+  }
   nodes.forEach((n, i) => n.id = i);
-  buildEdges(nodes);
+  buildEdges(nodes, L.loops);
   const ai = {};
   for (let i = 0; i < L.en; i++) ai[2 + i] = { t: 1.5 + i * 0.7 };
   return { nodes, squads: [], parts: [], rings: [], li, L, ai, over: false, time: 0 };
 }
 
 /* Routes: Gabriel graph (connected, no edge passes "through" another node), then
-   long edges are pruned as long as the map stays connected. Troops only move along edges. */
-function buildEdges(nodes) {
+   long edges are pruned as long as the map stays connected. With `loops` set, the roads are cut down to the
+   shortest spanning tree plus that many of the shortest extra roads. Troops only move along edges. */
+function buildEdges(nodes, loops) {
   let edges = [];
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
     const a = nodes[i], b = nodes[j], d = dist(a, b), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -277,6 +283,15 @@ function buildEdges(nodes) {
     if (e[2] < 300) break;
     const rest = edges.filter(x => x !== e);
     if (connected(rest)) edges = rest;
+  }
+  if (loops != null) {
+    const root = new Map(nodes.map(n => [n, n])), find = n => root.get(n) === n ? n : find(root.get(n));
+    const tree = [], extra = [];
+    for (const e of [...edges].sort((p, q) => p[2] - q[2])) {
+      const a = find(e[0]), b = find(e[1]);
+      if (a !== b) { root.set(a, b); tree.push(e); } else extra.push(e);
+    }
+    edges = tree.concat(extra.slice(0, loops));
   }
   nodes.forEach(n => n.adj = []);
   edges.forEach(([a, b]) => { a.adj.push(b); b.adj.push(a); });
