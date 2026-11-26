@@ -145,7 +145,7 @@
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck.</li>
-      <li class="m-only"><b>Touch &amp; hold</b> a building to add it to your selection · <b>double-tap</b> empty ground to select all · with buildings selected, <b>tap one of your own</b> to reinforce it</li>
+      <li class="m-only"><b>Touch &amp; hold</b> a building to add it to your selection · <b>double-tap</b> empty ground to select all · with buildings selected, <b>tap one of your own</b> to reinforce it · <b>swipe up</b> on empty ground for settings (troop amount)</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
     </ul></div>
   </div>
@@ -804,6 +804,7 @@ function draw() {
     for (const f of pFrom) { ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); }
     ctx.setLineDash([]);
   }
+  const dragAmt = dragging ? pFrom.reduce((a, f) => a + (f.troops >= 1 ? Math.max(1, Math.floor(f.troops * frac)) : 0), 0) : 0;
 
   // buildings, back to front
   const order = [...G.nodes].sort((a, b) => a.y - b.y);
@@ -867,6 +868,12 @@ function draw() {
     badge(String(q.n), x, y - 20, TEAM[q.owner][1], 10);
     ctx.restore();
   }
+  // how many troops a drag will send, floating above the finger/cursor
+  if (dragging) {
+    ctx.save(); ctx.translate(mouse.x, mouse.y); ctx.scale(UI, UI); ctx.translate(-mouse.x, -mouse.y);
+    badge(`→ ${dragAmt}`, mouse.x, mouse.y - (MOBILE ? 46 : 22), TEAM[1][1], 14);
+    ctx.restore();
+  }
   // rings & particles
   for (const r of G.rings) {
     const k = 1 - r.life / r.max, rr = r.r + 4 + k * 40;
@@ -915,8 +922,8 @@ cv.addEventListener('pointerdown', e => {
   mouse = p;
   const btn = upButtons().find(b => b.hot);
   if (btn) { if (!upgrade(btn.n)) G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; drag = null; return; }
-  cv.setPointerCapture(e.pointerId);
-  const d = drag = { node: n, sx: p.x, sy: p.y, moved: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const d = drag = { node: n, sx: p.x, sy: p.y, t0: performance.now(), moved: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
   if (MOBILE && n && n.owner === 1)                         // touch & hold = add/remove from the selection
     d.timer = setTimeout(() => {
       if (drag !== d || d.moved || n.owner !== 1) return;
@@ -935,7 +942,12 @@ cv.addEventListener('pointerup', e => {
   const p = toWorld(e), n = nodeAt(p), d = drag; drag = null;
   clearTimeout(d.timer);
   if (MOBILE) { hover = null; mouse = { x: -999, y: -999 }; }   // no lingering hover state after a touch
-  if (G.over || d.long) return;
+  if (G.over || (d.long && !d.moved)) return;                // hold then drag still sends
+  if (MOBILE && d.moved && !d.node) {                       // quick swipe up on empty ground = settings
+    const dy = (d.sy - p.y) * view.s, dx = Math.abs(p.x - d.sx) * view.s;
+    if (dy > 50 && dy > dx * 1.5 && performance.now() - d.t0 < 700) $('settings').classList.add('open');
+    return;
+  }
   if (d.moved) {                                            // drag-to-send (never treated as a click)
     if (d.node && d.node.owner === 1 && n && n !== d.node) sendFromSel(sel.includes(d.node) ? sel : [d.node], n);
     return;
