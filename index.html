@@ -382,7 +382,8 @@ function combatRound(nd) {
   const k = Math.min(sg.n, nd.troops);
   const pairs = Math.min(k, Math.max(2, Math.ceil(k * 0.3)));   // how many duels happen this round
   let aHits = 0, dHits = 0;
-  for (let i = 0; i < pairs; i++) { if (Math.random() < HIT) aHits++; if (Math.random() < HIT) dHits++; }
+  const luck = nd.owner !== 0;                                   // neutral buildings fall exactly 1-for-1, no dice
+  for (let i = 0; i < pairs; i++) { if (!luck || Math.random() < HIT) aHits++; if (!luck || Math.random() < HIT) dHits++; }
   // attacker hits chip defender health; each defender has `mult` health
   const m = mult(nd);
   nd.dmg += aHits;
