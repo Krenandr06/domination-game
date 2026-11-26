@@ -141,11 +141,11 @@
     <div class="lvls" id="lvlGrid"></div>
     <div class="mfoot"><button id="bHow">How to play</button><span class="sp"></span><button id="bContinue" class="on">Continue</button></div>
     <div id="how" hidden><ul>
-      <li><b>Tap</b> one of your buildings (blue roofs), then tap a target to send troops, or <b>drag</b> from one to the other.</li>
+      <li class="d-only"><b>Click</b> one of your buildings (blue roofs), then click a target to send troops, or <b>drag</b> from one to the other.</li>
+      <li class="m-only"><b>Drag</b> from one of your buildings (blue roofs) to any target to send troops. The amount is set in ⚙ settings.</li>
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
-      <li><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
+      <li><b>Upgrade</b>: <span class="m-only">tap your building, then </span>tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck.</li>
-      <li class="m-only"><b>Touch &amp; hold</b> a building to add it to your selection · <b>double-tap</b> empty ground to select all · with buildings selected, <b>tap one of your own</b> to reinforce it · <b>swipe up</b> on empty ground for settings (troop amount)</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
     </ul></div>
   </div>
@@ -184,7 +184,7 @@ const HIT = 0.9;                         // chance a troop lands its kill each r
 // prod = enemy production multiplier, bonus = multiplier on enemy starting troops, invest = how often it upgrades
 const DIFFS = {
   easy:   { label: 'Easy',   interval: 1.5, margin: 0.4,  prod: 0.8,  bonus: 0.5, invest: 0.5, boostCap: -1, funnel: 0.6, rash: 0.5 },
-  normal: { label: 'Normal', interval: 1,   margin: 0,    prod: 1,    bonus: 1,   invest: 1,   boostCap: 0, funnel: 1, rash: 0.35 },
+  normal: { label: 'Normal', interval: 1.25, margin: 0.2, prod: 0.9,  bonus: 0.75, invest: 0.75, boostCap: 0, funnel: 0.8, rash: 0.42 },
   hard:   { label: 'Hard',   interval: 0.7, margin: -0.2, prod: 1.25, bonus: 1.5, invest: 1.5, boostCap: 1, funnel: 1.3, rash: 0 },
 };
 let diffKey = 'normal';
@@ -194,17 +194,19 @@ const LEVELS = [
   // canUpgrade gates upgrades (for you and the AI); forts = share of tower nodes on the map;
   // loops = how many road loops are kept (0 = a tree: one route between castles, so only one front). Omitted = all.
   { name: 'First Steps',   n: 7,  en: 1, ai: 0.0,  bonus: 0,  forts: 0,    canUpgrade: false, loops: 0,
-    tip: 'Tap your castle, then a building connected by road, to send troops. Capture every enemy building.' },
+    tip: 'Tap your castle, then a building connected by road, to send troops. Capture every enemy building.',
+    tipM: 'Drag from your castle to a building connected by road to send troops. Capture every enemy building.' },
   { name: 'Crossroads',    n: 9,  en: 1, ai: 0.2,  bonus: 3,  forts: 0,    canUpgrade: true,  loops: 0,
     tip: 'NEW: Upgrades. Select a building and tap the gold ▲ above it for more production and defense.' },
   { name: 'Iron Hills',    n: 10, en: 1, ai: 0.4,  bonus: 6,  forts: 0.25, canUpgrade: true,  loops: 1,
     tip: 'NEW: Towers. They defend at 1.5x, so bring extra troops.' },
-  { name: 'Twin Threat',   n: 12, en: 2, ai: 0.35, bonus: 4,  forts: 0.2,  canUpgrade: true,  loops: 3,
-    tip: 'Two enemies now! Upgrade your front line and watch both flanks.' },
+  { name: 'Winding Roads', n: 12, en: 1, ai: 0.45, bonus: 6,  forts: 0.2,  canUpgrade: true,  loops: 3,
+    tip: 'Roads now loop, so attacks can come from more than one side.' },
   { name: 'Fortress Line', n: 13, en: 1, ai: 0.6,  bonus: 10, forts: 0.5,  canUpgrade: true,  loops: 6 },
-  { name: 'Pincer',        n: 14, en: 2, ai: 0.6,  bonus: 8,  forts: 0.2,  canUpgrade: true },
-  { name: 'Wildlands',     n: 16, en: 2, ai: 0.75, bonus: 12, forts: 0.3,  canUpgrade: true },
-  { name: 'Three Crowns',  n: 17, en: 3, ai: 0.7,  bonus: 8,  forts: 0.2,  canUpgrade: true },
+  { name: 'Pincer',        n: 14, en: 1, ai: 0.65, bonus: 10, forts: 0.2,  canUpgrade: true },
+  { name: 'Wildlands',     n: 16, en: 1, ai: 0.75, bonus: 14, forts: 0.3,  canUpgrade: true },
+  { name: 'Twin Crowns',   n: 17, en: 2, ai: 0.7,  bonus: 8,  forts: 0.2,  canUpgrade: true,
+    tip: 'NEW: Two enemies! Hold one front while you push the other.' },
   { name: 'Iron Tide',     n: 18, en: 2, ai: 0.9,  bonus: 18, forts: 0.4 },
   { name: 'Domination',    n: 20, en: 3, ai: 1.0,  bonus: 20, forts: 0.35 },
 ];
@@ -221,7 +223,7 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v === null
 
 /* ============ state ============ */
 let G = null, speed = 1, paused = false, frac = 0.5;
-let sel = [], drag = null, hover = null, mouse = { x: 0, y: 0 }, lastTap = 0;
+let sel = [], drag = null, hover = null, mouse = { x: 0, y: 0 };
 let unlocked = parseInt(load('dom_unlocked', '0'), 10) || 0;
 
 /* ============ level generation ============ */
@@ -304,7 +306,8 @@ function startLevel(li) {
   sel = []; drag = null; setPaused(false);
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
   $('lvlName').textContent = MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`;
-  if (G.L.tip) G.tip = { t: 12, text: G.L.tip };
+  const tip = (MOBILE && G.L.tipM) || G.L.tip;
+  if (tip) G.tip = { t: 12, text: tip };
   orient(); resize();
   updateHud();
 }
@@ -795,7 +798,7 @@ function draw() {
     for (const c of comp) { if (c !== s) reach.set(c, 'own'); for (const t of c.adj) if (t.owner !== 1) reach.set(t, 'target'); }
   }
   for (const s of sel) reach.delete(s);
-  for (const [t, kind] of reach) ring(t, 10, kind === 'own' ? '#ffffff90' : '#ffd166', 2.5, [6, 5]);
+  if (!MOBILE) for (const [t, kind] of reach) ring(t, 10, kind === 'own' ? '#ffffff90' : '#ffd166', 2.5, [6, 5]);
   for (const n of sel) {
     const p = 0.6 + 0.4 * Math.sin(G.time * 6);
     ring(n, 12, OUTLINE + '80', 6); ring(n, 12, `rgba(255,255,255,${p})`, 3.5);
@@ -938,47 +941,31 @@ cv.addEventListener('pointerdown', e => {
   const btn = upButtons().find(b => b.hot);
   if (btn) { if (!upgrade(btn.n)) G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; drag = null; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-  const d = drag = { node: n, sx: p.x, sy: p.y, t0: performance.now(), moved: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
-  if (MOBILE && n && n.owner === 1)                         // touch & hold = add/remove from the selection
-    d.timer = setTimeout(() => {
-      if (drag !== d || d.moved || n.owner !== 1) return;
-      d.long = true; sel = sel.includes(n) ? sel.filter(x => x !== n) : [...sel, n];
-      if (navigator.vibrate) navigator.vibrate(15);
-      updateHud();
-    }, 450);
+  drag = { node: n, sx: p.x, sy: p.y, moved: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
 });
 cv.addEventListener('pointermove', e => {
   const p = toWorld(e); mouse = p; hover = nodeAt(p);
   cv.style.cursor = (hover && (hover.owner === 1 || sel.length)) || upButtons().some(b => b.hot) ? 'pointer' : 'default';
-  if (drag && !drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) > 12) { drag.moved = true; clearTimeout(drag.timer); }
+  if (drag && !drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) > 12) drag.moved = true;
 });
 cv.addEventListener('pointerup', e => {
   if (!G || !drag) return;
   const p = toWorld(e), n = nodeAt(p), d = drag; drag = null;
-  clearTimeout(d.timer);
   if (MOBILE) { hover = null; mouse = { x: -999, y: -999 }; }   // no lingering hover state after a touch
-  if (G.over || (d.long && !d.moved)) return;                // hold then drag still sends
-  if (MOBILE && d.moved && !d.node) {                       // quick swipe up on empty ground = settings
-    const dy = (d.sy - p.y) * view.s, dx = Math.abs(p.x - d.sx) * view.s;
-    if (dy > 50 && dy > dx * 1.5 && performance.now() - d.t0 < 700) $('settings').classList.add('open');
-    return;
+  if (G.over) return;
+  if (MOBILE) {                     // touch has just two gestures: drag one building onto a target to send troops,
+    if (d.moved) {                  // and tap one of your buildings to select it (which shows its upgrade button)
+      if (d.node && d.node.owner === 1 && n && n !== d.node) sendFromSel([d.node], n);
+    } else sel = n && n.owner === 1 && sel[0] !== n ? [n] : [];
+    updateHud(); return;
   }
   if (d.moved) {                                            // drag-to-send (never treated as a click)
     if (d.node && d.node.owner === 1 && n && n !== d.node) sendFromSel(sel.includes(d.node) ? sel : [d.node], n);
     return;
   }
-  if (!n) {
-    if (MOBILE) {                                           // double-tap empty ground = select all
-      const now = performance.now();
-      if (now - lastTap < 350) { lastTap = 0; selectAll(); return; }
-      lastTap = now;
-    }
-    if (!d.shift) sel = []; updateHud(); return;
-  }
+  if (!n) { if (!d.shift) sel = []; updateHud(); return; }
   if (n.owner === 1) {
-    if (MOBILE && sel.length && !sel.includes(n)) sendFromSel(sel, n);   // reinforce your own building
-    else if (MOBILE && sel.includes(n)) sel = sel.filter(x => x !== n);
-    else if (d.shift) sel = sel.includes(n) ? sel.filter(x => x !== n) : [...sel, n];
+    if (d.shift) sel = sel.includes(n) ? sel.filter(x => x !== n) : [...sel, n];
     else if (sel.length === 1 && sel[0] === n) sel = [];
     else sel = [n];
   } else if (sel.length) {
