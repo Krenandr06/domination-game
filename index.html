@@ -169,7 +169,7 @@
 <div id="hud">
   <span class="title" id="lvlName">Domination</span>
   <span class="chip"><i class="dot" style="background:#3d8bfd"></i><span class="lbl">You</span> <b id="sMine">0</b></span>
-  <span class="chip"><i class="dot" style="background:#e5484d"></i><span class="lbl">Enemy</span> <b id="sEnemy">0</b></span>
+  <span class="chip"><i class="dot" id="dEnemy"></i><span class="lbl">Enemy</span> <b id="sEnemy">0</b></span>
   <span class="chip"><i class="dot" style="background:#f3e6c8"></i><span class="lbl">Territory</span> <b id="sNodes">0</b></span>
   <span class="sp"></span>
   <button id="bPause" class="ico" title="Pause (Space)">❚❚</button>
@@ -195,8 +195,8 @@
       <li class="d-only"><b>Click</b> one of your buildings (blue roofs), then click a target to send troops, or <b>drag</b> from one to the other.</li>
       <li class="m-only"><b>Drag</b> from one of your buildings (blue roofs) to any target to send troops. The amount is set in ⚙ settings.</li>
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
-      <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
-      <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
+      <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
+      <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
@@ -249,15 +249,17 @@ let W = LW, H = LH;                      // current world size (swapped when a p
 const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 if (MOBILE) document.documentElement.classList.add('mobile');
 const UI = MOBILE ? 1.3 : 1;             // buildings, badges and tap targets are drawn bigger on touch screens
-const TEAM = [                           // [main, dark, light] per owner
+const TEAM = [                           // [main, dark, light] per owner: neutral, you, then one per enemy personality
   ['#aaa6b0', '#77737f', '#d6d3da'],
   ['#3d8bfd', '#2260c4', '#9cc7ff'],
   ['#e5484d', '#a8262b', '#ff9fa2'],
   ['#9b6cf0', '#6a3fbf', '#cdb2ff'],
   ['#f59f2b', '#b8690f', '#ffd08a'],
+  ['#ee5fa7', '#b0306f', '#ffb3d6'],
+  ['#1fb8ad', '#0f7a73', '#9be8e0'],
 ];
 const COL = TEAM.map(t => t[0]);
-const NAME = ['Neutral', 'You', 'Red', 'Violet', 'Amber'];
+const NAME = ['Neutral', 'You', 'Red', 'Violet', 'Amber', 'Pink', 'Teal'];
 const TYPES = {
   hub:     { label: 'Hub',     r: 30, rate: 1.3,  cap: 200, base: 0 },
   village: { label: 'Village', r: 22, rate: 0.45, cap: 90,  base: 0 },
@@ -270,13 +272,14 @@ const BARRACKS_SPEED = 1.7, MUD_SPEED = 0.5;
 const WATCH_RANGE = 135, WATCH_COOLDOWN = 0.7;   // one kill per shot; upgrades shoot faster
 const MARKET_BOOST = 0.25, MARKET_CAP = 0.75;    // +25% per connected market (+10% per market level)
 
-/* enemy personalities: multipliers / offsets on top of the difficulty settings */
+/* enemy personalities: multipliers / offsets on top of the difficulty settings.
+   Each always plays the same color: `owner` is its index into TEAM and NAME, so a level can't use one twice. */
 const PERS = {
-  balanced: { label: 'Balanced', desc: 'No strong habits.', interval: 1, margin: 0, rash: 0, invest: 1, funnel: 1, keep: 0.85 },
-  rusher:   { label: 'Rusher',   desc: 'Attacks early and often, rarely upgrades.', interval: 0.75, margin: -0.15, rash: 0.2, invest: 0.25, funnel: 1.25, keep: 0.92 },
-  turtle:   { label: 'Turtle',   desc: 'Upgrades often and likes to strike with a big army.', interval: 1.15, margin: 0.1, rash: -0.15, invest: 1.4, funnel: 0.9, keep: 0.78 },
-  expander: { label: 'Expander', desc: 'Grabs neutral buildings first, then overwhelms.', interval: 0.9, margin: 0, rash: 0, invest: 0.8, funnel: 1, keep: 0.85 },
-  hunter:   { label: 'Hunter',   desc: 'Goes after you, especially where you are weak or already fighting.', interval: 0.95, margin: -0.05, rash: 0.05, invest: 0.8, funnel: 1.15, keep: 0.85 },
+  balanced: { owner: 6, label: 'Balanced', desc: 'No strong habits.', interval: 1, margin: 0, rash: 0, invest: 1, funnel: 1, keep: 0.85 },
+  rusher:   { owner: 2, label: 'Rusher',   desc: 'Attacks early and often, rarely upgrades.', interval: 0.75, margin: -0.15, rash: 0.2, invest: 0.25, funnel: 1.25, keep: 0.92 },
+  turtle:   { owner: 3, label: 'Turtle',   desc: 'Upgrades often and likes to strike with a big army.', interval: 1.15, margin: 0.1, rash: -0.15, invest: 1.4, funnel: 0.9, keep: 0.78 },
+  expander: { owner: 4, label: 'Expander', desc: 'Grabs neutral buildings first, then overwhelms.', interval: 0.9, margin: 0, rash: 0, invest: 0.8, funnel: 1, keep: 0.85 },
+  hunter:   { owner: 5, label: 'Hunter',   desc: 'Goes after you, especially where you are weak or already fighting.', interval: 0.95, margin: -0.05, rash: 0.05, invest: 0.8, funnel: 1.15, keep: 0.85 },
 };
 const MAXLVL = 3;                        // each upgrade level: +50% production and +0.5 defense
 const SPEED = 120;                       // troop travel speed (px/s)
@@ -295,7 +298,8 @@ let diffKey = 'normal';
 const D = () => DIFFS[diffKey];
 
 const LEVELS = [
-  // mix = share of each special building among neutrals; foes = enemy personalities (red, violet, amber);
+  // mix = share of each special building among neutrals; foes = enemy personalities (which also set their colors);
+  // corners = every castle starts in its own corner (otherwise you start on the left, enemies on the right);
   // par = seconds for the speed star; loops = how many road loops are kept (0 = a tree: one route, one front; omitted = all);
   // twists: river (number of bridges), mud / oneway (share of roads), fog
   { name: 'First Steps',   n: 7,  en: 1, ai: 0.0,  bonus: 0,  par: 90, loops: 0, foes: ['balanced'],
@@ -307,18 +311,18 @@ const LEVELS = [
   { name: 'Iron Hills',    n: 10, en: 1, ai: 0.4,  bonus: 6,  par: 120, loops: 1, foes: ['balanced'], mix: { fort: 0.25 },
     tip: 'NEW: Towers. They defend at 1.5x, so bring extra troops.' },
   { name: 'Winding Roads', n: 12, en: 1, ai: 0.45, bonus: 6,  par: 150, loops: 3, foes: ['rusher'], mix: { fort: 0.2 },
-    tip: 'Roads now loop. This enemy is a Rusher: expect early attacks.' },
+    tip: 'Roads now loop. Red is a Rusher: expect early attacks.' },
   { name: 'Fortress Line', n: 13, en: 1, ai: 0.6,  bonus: 10, par: 170, loops: 6, foes: ['turtle'], mix: { fort: 0.4, barracks: 0.18 },
     tip: 'NEW: Barracks. Troops marching out of one move much faster.' },
   { name: 'Pincer',        n: 14, en: 1, ai: 0.65, bonus: 10, par: 150, foes: ['expander'], mix: { fort: 0.2, barracks: 0.15 },
-    tip: 'This enemy is an Expander: it races you for neutral buildings.' },
+    tip: 'Amber is an Expander: it races you for neutral buildings.' },
   { name: 'Wildlands',     n: 16, en: 1, ai: 0.75, bonus: 14, par: 140, foes: ['hunter'], mix: { fort: 0.2, barracks: 0.1, watch: 0.15 },
     tip: 'NEW: Watchtowers. They shoot enemy troops marching past.' },
   { name: 'Twin Crowns',   n: 17, en: 2, ai: 0.7,  bonus: 8,  par: 160, foes: ['rusher', 'turtle'], mix: { fort: 0.15, barracks: 0.1, watch: 0.1 },
     tip: 'NEW: Two enemies! Hold one front while you push the other.' },
   { name: 'Iron Tide',     n: 18, en: 2, ai: 0.9,  bonus: 18, par: 200, foes: ['turtle', 'hunter'], mix: { fort: 0.25, barracks: 0.1, watch: 0.1, market: 0.15 },
     tip: 'NEW: Markets. They boost production in connected buildings.' },
-  { name: 'Domination',    n: 20, en: 3, ai: 1.0,  bonus: 20, par: 190, foes: ['rusher', 'turtle', 'expander'], mix: { fort: 0.2, barracks: 0.1, watch: 0.1, market: 0.1 } },
+  { name: 'Domination',    n: 20, en: 3, ai: 1.0,  bonus: 20, par: 190, corners: true, foes: ['rusher', 'turtle', 'expander'], mix: { fort: 0.2, barracks: 0.1, watch: 0.1, market: 0.1 } },
   { name: 'River Crossing', n: 16, en: 1, ai: 0.85, bonus: 18, par: 210, river: 2, foes: ['turtle'], mix: { fort: 0.15, barracks: 0.1, watch: 0.2, market: 0.1 },
     tip: 'NEW: Rivers. The only way across is over the bridges.' },
   { name: 'Mudlands',      n: 17, en: 2, ai: 0.8,  bonus: 12, par: 140, mud: 0.35, foes: ['expander', 'rusher'], mix: { fort: 0.15, barracks: 0.2, watch: 0.1, market: 0.1 },
@@ -327,8 +331,12 @@ const LEVELS = [
     tip: 'NEW: One-way roads. Troops follow the arrows only.' },
   { name: 'Black Fog',     n: 18, en: 2, ai: 0.85, bonus: 14, par: 150, fog: true, foes: ['hunter', 'expander'], mix: { fort: 0.15, barracks: 0.1, watch: 0.15, market: 0.1 },
     tip: 'NEW: Fog. You only see next to your buildings. Watchtowers see further.' },
-  { name: 'Last Stand',    n: 20, en: 3, ai: 1.0,  bonus: 20, par: 210, mud: 0.2, oneway: 0.2, foes: ['hunter', 'turtle', 'rusher'], mix: { fort: 0.2, barracks: 0.12, watch: 0.12, market: 0.12 },
+  { name: 'Last Stand',    n: 20, en: 3, ai: 1.0,  bonus: 20, par: 210, mud: 0.2, oneway: 0.2, corners: true, foes: ['hunter', 'turtle', 'rusher'], mix: { fort: 0.2, barracks: 0.12, watch: 0.12, market: 0.12 },
     tip: 'Everything at once: mud, one-way roads and three enemies.' },
+  { name: 'Standoff',      n: 17, en: 2, ai: 0.85, bonus: 14, par: 180, corners: true, foes: ['rusher', 'hunter'], mix: { fort: 0.2, barracks: 0.15, watch: 0.1, market: 0.1 },
+    tip: 'Every castle starts in a corner. Enemies fight each other too.' },
+  { name: 'Four Corners',  n: 21, en: 3, ai: 0.9,  bonus: 14, par: 210, corners: true, foes: ['turtle', 'expander', 'hunter'], mix: { fort: 0.15, barracks: 0.1, watch: 0.1, market: 0.2 } },
+  { name: 'Crossfire',     n: 22, en: 3, ai: 1.0,  bonus: 18, par: 220, corners: true, foes: ['rusher', 'expander', 'hunter'], mix: { fort: 0.2, barracks: 0.15, watch: 0.2, market: 0.1 } },
 ];
 const UPGRADES_FROM = 1;                 // upgrades (yours and the AI's) unlock on this level index and stay on for every later one
 LEVELS.forEach((L, i) => L.canUpgrade = i >= UPGRADES_FROM);
@@ -464,14 +472,15 @@ function genLevel(li) {
   const L = LEVELS[li], rnd = mulberry(li * 7919 + 13), mix = Object.entries(L.mix || {});
   const lv = Math.min(li, 9);                            // neutral garrisons stop growing after level 10
   const nodes = [];
-  nodes.push(makeNode('hub', 110, H / 2, 1, 25));
-  const epos = [
+  const left = 110, right = W - 110, top = 95, bottom = H - 95;
+  nodes.push(makeNode('hub', left, L.corners ? bottom : H / 2, 1, 25));
+  const epos = L.corners ? (L.en === 2 ? [[left, top], [right, bottom]] : [[left, top], [right, top], [right, bottom]]) : [
     [[W - 110, H / 2]],
     [[W - 110, H * 0.22], [W - 110, H * 0.78]],
     [[W - 110, H * 0.2], [W - 110, H * 0.8], [W / 2, 60]],
   ][L.en - 1];
   const hubBonus = Math.round(L.bonus * D().bonus);
-  epos.forEach((p, i) => nodes.push(makeNode('hub', p[0], p[1], 2 + i, 18 + hubBonus)));
+  epos.forEach((p, i) => nodes.push(makeNode('hub', p[0], p[1], PERS[L.foes[i]].owner, 18 + hubBonus)));
   let minD = 105, tries = 0;
   while (nodes.length < L.n + 1 + L.en && tries < 6000) {
     tries++;
@@ -492,7 +501,7 @@ function genLevel(li) {
   nodes.forEach((n, i) => n.id = i);
   const edges = buildEdges(nodes, L, rnd);
   const ai = {};
-  for (let i = 0; i < L.en; i++) ai[2 + i] = { t: 1.5 + i * 0.7, p: L.foes[i] };
+  L.foes.forEach((p, i) => ai[PERS[p].owner] = { t: 1.5 + i * 0.7, p });
   const river = L.river ? Array.from({ length: 81 }, (_, i) => { const y = -700 + i * 25; return { x: riverX(y), y }; }) : null;
   return { nodes, edges, river, squads: [], parts: [], rings: [], shots: [], li, L, ai, over: false, time: 0, lost: 0,
     mod: { speed: 1, def: 0, prod: 1, cost: 1 }, perk: null };
@@ -585,7 +594,9 @@ function startLevel(li) {
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
   $('lvlName').textContent = MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`;
   const tip = (MOBILE && G.L.tipM) || G.L.tip;
-  const who = G.L.foes.map((p, i) => `${NAME[2 + i]}: ${PERS[p].label}`).join(' · ');
+  const who = G.L.foes.map(p => `${NAME[PERS[p].owner]}: ${PERS[p].label}`).join(' · ');
+  const dots = G.L.foes.map((p, i, a) => `${COL[PERS[p].owner]} ${i / a.length * 100}% ${(i + 1) / a.length * 100}%`);
+  $('dEnemy').style.background = `conic-gradient(${dots})`;
   G.tip = { t: tip ? 12 : 7, text: tip || who };
   orient(); resize();
   updateHud();
@@ -654,7 +665,7 @@ function capture(nd) {
   if (nd.owner === 1) { G.lost++; sfx('lost'); }
   else if (nd.siege.owner === 1) sfx('capture');
   nd.owner = nd.siege.owner; nd.troops = nd.siege.n; nd.siege = null;
-  nd.lvl = 0; nd.dmg = 0; nd.acc = 0; nd.flash = 0.6;
+  nd.dmg = 0; nd.acc = 0; nd.flash = 0.6;      // upgrades stay with the building
   G.rings.push({ x: nd.x, y: nd.y, r: TYPES[nd.type].r, life: 0.8, max: 0.8, color: COL[nd.owner] });
   sel = sel.filter(n => n.owner === 1);
 }
@@ -848,7 +859,7 @@ function paintMenu() {
   LEVELS.forEach((L, i) => {
     const lock = i > unlocked, done = i < unlocked, next = i === unlocked, bits = career.stars[i] || 0;
     total += starCount(bits);
-    const foes = L.foes.map((p, k) => `<i style="background:${COL[2 + k]}" title="${PERS[p].label}"></i>`).join('');
+    const foes = L.foes.map(p => `<i style="background:${COL[PERS[p].owner]}" title="${PERS[p].label}"></i>`).join('');
     h += `<button data-l="${i}" class="lvl${done ? ' done' : ''}${next ? ' next' : ''}" ${lock ? 'disabled' : ''}>
       <span class="st">${lock ? '🔒' : done ? '' : 'NEW'}</span><span class="num">${i + 1}</span>
       <span class="nm">${L.name}</span><small>${L.foes.map(p => PERS[p].label).join(', ')}</small><span class="foes">${foes}<span class="lstars">${lock ? '' : starText(bits)}</span></span></button>`;
