@@ -1,6 +1,6 @@
 // Offline support. The page itself is fetched fresh whenever there's a connection (so updates show up
 // right away) and falls back to the cached copy offline; icons and the manifest are served from cache.
-const CACHE = 'domination-v11';
+const CACHE = 'domination-v12';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

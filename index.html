@@ -160,6 +160,8 @@
   .item>div{flex:1}
   .item button{min-width:84px;min-height:42px}
   .tiers{color:#d89410}
+  button.danger{color:#a8262b;border-color:#e5484d}
+  button.danger:hover:not(:disabled){background:#fff0f0}
   kbd{background:#fffaf0;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:700 12px Nunito,system-ui,sans-serif;color:var(--ink)}
 </style>
 </head>
@@ -236,7 +238,7 @@
         <small>Changing it restarts the level.</small></div>
       <div class="set"><label>Sound</label><div class="seg"><button data-t="sound" data-v="1">On</button><button data-t="sound" data-v="0">Off</button></div></div>
       <div class="set"><label>Vibration</label><div class="seg"><button data-t="vibe" data-v="1">On</button><button data-t="vibe" data-v="0">Off</button></div><small id="vibeNote"></small></div>
-      <div class="row"><button id="bRestart">Restart level</button></div>
+      <div class="row"><button id="bRestart">Restart level</button><button id="bReset" class="danger" hidden>Reset all save data</button></div>
     </div>
 
 <script>
@@ -1467,7 +1469,22 @@ function togglePause() { setPaused(!paused); }
 $('bPause').onclick = togglePause;
 $('bRestart').onclick = () => { $('settings').classList.remove('open'); if (G) startLevel(G.li); };
 $('bMenu').onclick = showMenu;
-$('bSet').onclick = e => { e.stopPropagation(); $('settings').classList.toggle('open'); };
+/* the bottom button of the settings panel: restart while in a level, erase the save from the main menu */
+let resetArmed = false;
+function toggleSettings(e) {
+  e.stopPropagation();
+  const inMenu = $('menu').style.display === 'block';
+  $('bRestart').hidden = inMenu; $('bReset').hidden = !inMenu;
+  armReset(false);
+  $('settings').classList.toggle('open');
+}
+function armReset(on) { resetArmed = on; $('bReset').textContent = on ? 'Tap again to erase everything' : 'Reset all save data'; }
+$('bReset').onclick = () => {            // two taps, since it can't be undone
+  if (!resetArmed) return armReset(true);
+  try { Object.keys(localStorage).filter(k => k.startsWith('dom_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  location.reload();
+};
+$('bSet').onclick = toggleSettings;
 $('settings').onclick = e => e.stopPropagation();
 document.addEventListener('pointerdown', e => { if (!$('settings').contains(e.target) && e.target !== $('bSet') && e.target !== $('bSetMenu')) $('settings').classList.remove('open'); });
 $('bHow').onclick = () => { $('how').hidden = !$('how').hidden; };
@@ -1483,7 +1500,7 @@ function setToggle(key, on) {
 setToggle('sound', soundOn); setToggle('vibe', vibeOn);
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { setToggle(b.dataset.t, b.dataset.v === '1'); sfx('upgrade'); });
 if (!navigator.vibrate) $('vibeNote').textContent = 'This device or browser does not support vibration (iPhones don’t).';
-$('bSetMenu').onclick = e => { e.stopPropagation(); $('settings').classList.toggle('open'); };
+$('bSetMenu').onclick = toggleSettings;
 function selectAll() { if (G) { sel = G.nodes.filter(n => n.owner === 1); updateHud(); } }
 function doUpgrade() { sel.forEach(n => n.owner === 1 && upgrade(n)); }
 window.addEventListener('keydown', e => {
