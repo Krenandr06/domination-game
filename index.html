@@ -1497,6 +1497,15 @@ window.addEventListener('keydown', e => {
   else if ('1234'.includes(k) && k.length === 1) { setFrac([0.25, 0.5, 0.75, 1][+k - 1]); if (G) G.note = { t: 1.2, text: `Sending ${Math.round(frac * 100)}%`, color: '#3a2e24' }; }
 });
 
+/* Android: some installed apps leave a blank strip beside the camera cutout even in "fullscreen" display mode.
+   Asking for real fullscreen draws into it (with viewport-fit=cover). Browsers only allow that from a tap, and
+   leave it again when you switch apps or swipe back, so every tap re-checks. Installed app only, never a browser tab. */
+if (/Android/i.test(navigator.userAgent)) document.addEventListener('pointerup', () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !el.requestFullscreen || !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return;
+  el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}, true);
+
 /* ============ HUD ============ */
 function updateHud() {
   if (!G) return;
