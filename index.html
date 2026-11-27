@@ -1444,9 +1444,15 @@ cv.addEventListener('contextmenu', e => {   // right-click a node = send there (
   updateHud();
 });
 
-function setFrac(f) { frac = f; document.querySelectorAll('.frac').forEach(b => b.classList.toggle('on', +b.dataset.f === f)); }
+function setFrac(f) { frac = f; save('dom_frac', f); document.querySelectorAll('.frac').forEach(b => b.classList.toggle('on', +b.dataset.f === f)); }
 document.querySelectorAll('.frac').forEach(b => b.onclick = () => setFrac(+b.dataset.f));
-document.querySelectorAll('.spd').forEach(b => b.onclick = () => { speed = +b.dataset.sp; document.querySelectorAll('.spd').forEach(x => x.classList.toggle('on', x === b)); });
+function setSpeed(v) { speed = v; save('dom_speed', v); document.querySelectorAll('.spd').forEach(b => b.classList.toggle('on', +b.dataset.sp === v)); }
+document.querySelectorAll('.spd').forEach(b => b.onclick = () => setSpeed(+b.dataset.sp));
+/* restore saved choices (anything unrecognised falls back to the default) */
+const saved = (k, allowed, d) => { const v = +load(k, d); return allowed.includes(v) ? v : d; };
+setFrac(saved('dom_frac', [0.25, 0.5, 0.75, 1], 0.5));
+setSpeed(saved('dom_speed', [1, 2, 3], 1));
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask the browser not to evict saves
 function setDiff(k, restart) {
   diffKey = k; save('dom_diff', k);
   document.querySelectorAll('.dif').forEach(b => b.classList.toggle('on', b.dataset.d === k));
