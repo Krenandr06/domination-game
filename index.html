@@ -40,7 +40,7 @@
   .seg{display:inline-flex;gap:4px}
   .seg button{padding:5px 11px}
   .popwrap{position:relative}
-  #settings{position:absolute;right:0;top:calc(100% + 10px);width:290px;background:var(--panel);border:3px solid var(--line);border-radius:14px;box-shadow:0 5px 0 #a88f66,0 14px 30px rgba(0,0,0,.3);padding:14px 16px;display:none}
+  #settings{position:fixed;z-index:30;right:12px;top:58px;max-height:calc(100vh - 70px);overflow:auto;width:290px;background:var(--panel);border:3px solid var(--line);border-radius:14px;box-shadow:0 5px 0 #a88f66,0 14px 30px rgba(0,0,0,.3);padding:14px 16px;display:none}
   #settings.open{display:block}
   #settings .set{margin-bottom:13px}
   #settings .set>label{display:block;color:var(--dim);font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px}
@@ -99,8 +99,8 @@
   .mobile .chip .lbl{display:none}
   .mobile #hud button{min-width:36px;min-height:36px;padding:4px 8px}
   .mobile #hud .sp{min-width:0}
-  .mobile #settings{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;display:block;border-radius:20px 20px 0 0;border-bottom:none;
-    padding:10px 18px calc(18px + var(--sab));box-shadow:0 -10px 34px rgba(0,0,0,.35);transform:translateY(110%);transition:transform .22s ease;z-index:30}
+  .mobile #settings{left:0;right:0;bottom:0;top:auto;width:auto;max-height:88dvh;display:block;border-radius:20px 20px 0 0;border-bottom:none;
+    padding:10px 18px calc(18px + var(--sab));box-shadow:0 -10px 34px rgba(0,0,0,.35);transform:translateY(110%);transition:transform .22s ease}
   .mobile #settings.open{transform:none}
   .mobile #settings::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
   .mobile #settings .seg{display:flex}
@@ -140,6 +140,26 @@
     html.mobile,.mobile body,.mobile #wrap{height:100vh}
     .mobile #wrap{bottom:auto}
   }
+  [hidden]{display:none!important}
+  .score{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:16px}
+  .score .sp{flex:1}
+  .lvl .lstars{margin-left:auto;color:#d89410;font-size:15px;line-height:1;letter-spacing:1px}
+  .lvl .foes{align-items:center}
+  .perks{background:var(--panel2);border-radius:12px;padding:10px;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+  .perks h3,.perks>small{grid-column:1/-1;margin:0;font-size:14px;font-weight:900}
+  .perks button{text-align:left;padding:8px 10px}
+  .perks small,#shop small{display:block;color:var(--dim);font-size:12px;font-weight:700}
+  .stars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .stars div{background:var(--panel2);border-radius:12px;padding:6px;text-align:center;color:var(--dim)}
+  .stars b{display:block;font-size:32px;line-height:1.1;color:#c9bda3}
+  .stars .on b{color:var(--gold);text-shadow:0 2px 0 #a8730a}
+  .stars small{display:block;font-size:11px;font-weight:800}
+  #overlay p.pay{color:var(--ink);font-weight:900;margin:0 0 10px}
+  #overlay p.pay small{color:var(--dim);font-weight:700}
+  .item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:2px dashed var(--line)}
+  .item>div{flex:1}
+  .item button{min-width:84px;min-height:42px}
+  .tiers{color:#d89410}
   kbd{background:#fffaf0;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:700 12px Nunito,system-ui,sans-serif;color:var(--ink)}
 </style>
 </head>
@@ -154,17 +174,6 @@
   <button id="bMenu" title="Level select"><span class="d-only">Menu</span><span class="m-only">☰</span></button>
   <span class="popwrap">
     <button id="bSet" class="ico" title="Settings">⚙</button>
-    <div id="settings">
-      <div class="set"><label>Troops to send</label>
-        <div class="seg"><button data-f="0.25" class="frac">25%</button><button data-f="0.5" class="frac on">50%</button><button data-f="0.75" class="frac">75%</button><button data-f="1" class="frac">100%</button></div>
-        <small>Share of each selected building's troops.<span class="d-only"> Hotkeys 1–4.</span></small></div>
-      <div class="set"><label>Game speed</label>
-        <div class="seg"><button data-sp="1" class="spd on">1x</button><button data-sp="2" class="spd">2x</button><button data-sp="3" class="spd">3x</button></div></div>
-      <div class="set"><label>AI difficulty</label>
-        <div class="seg"><button data-d="easy" class="dif">Easy</button><button data-d="normal" class="dif">Normal</button><button data-d="hard" class="dif">Hard</button></div>
-        <small>Changing it restarts the level.</small></div>
-      <div class="row"><button id="bRestart">Restart level</button></div>
-    </div>
   </span>
 </div>
 <div id="wrap"><canvas id="c"></canvas></div>
@@ -174,6 +183,9 @@
   <h1>DOMINATION</h1>
   <div class="tag">Send your troops. Take every castle.</div>
   <div class="mcard">
+    <div id="levels">
+    <div class="score"><b id="mScore"></b><span class="sp"></span><button id="bShop">Shop</button><button id="bSetMenu" class="ico" title="Settings">⚙</button></div>
+    <div id="mPerks"></div>
     <div class="mhead"><h2>Choose a level</h2><span class="seg" id="menuDiff"><button data-d="easy" class="dif">Easy</button><button data-d="normal" class="dif">Normal</button><button data-d="hard" class="dif">Hard</button></span></div>
     <div class="lvls" id="lvlGrid"></div>
     <div class="mfoot"><button id="bHow">How to play</button><span class="sp"></span><button id="bContinue" class="on">Continue</button></div>
@@ -184,8 +196,15 @@
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Captured buildings lose their upgrades.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck.</li>
+      <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
     </ul></div>
+    </div>
+    <div id="shop" hidden>
+      <div class="mhead"><h2>Shop</h2><b id="shopPts"></b></div>
+      <div id="shopList"></div>
+      <div class="mfoot"><button id="bShopBack" class="on">◂ Levels</button><span class="sp"></span><button id="bRefund">Refund all</button></div>
+    </div>
   </div>
 </div></div>
 <div id="drawer">
@@ -206,6 +225,19 @@
   <div class="note" id="dNote"></div>
 </div>
 <div id="overlay"><div class="card" id="card"></div></div>
+    <div id="settings">
+      <div class="set"><label>Troops to send</label>
+        <div class="seg"><button data-f="0.25" class="frac">25%</button><button data-f="0.5" class="frac on">50%</button><button data-f="0.75" class="frac">75%</button><button data-f="1" class="frac">100%</button></div>
+        <small>Share of each selected building's troops.<span class="d-only"> Hotkeys 1–4.</span></small></div>
+      <div class="set"><label>Game speed</label>
+        <div class="seg"><button data-sp="1" class="spd on">1x</button><button data-sp="2" class="spd">2x</button><button data-sp="3" class="spd">3x</button></div></div>
+      <div class="set"><label>AI difficulty</label>
+        <div class="seg"><button data-d="easy" class="dif">Easy</button><button data-d="normal" class="dif">Normal</button><button data-d="hard" class="dif">Hard</button></div>
+        <small>Changing it restarts the level.</small></div>
+      <div class="set"><label>Sound</label><div class="seg"><button data-t="sound" data-v="1">On</button><button data-t="sound" data-v="0">Off</button></div></div>
+      <div class="set"><label>Vibration</label><div class="seg"><button data-t="vibe" data-v="1">On</button><button data-t="vibe" data-v="0">Off</button></div><small id="vibeNote"></small></div>
+      <div class="row"><button id="bRestart">Restart level</button></div>
+    </div>
 
 <script>
 "use strict";
@@ -228,6 +260,21 @@ const TYPES = {
   hub:     { label: 'Hub',     r: 30, rate: 1.3,  cap: 200, base: 0 },
   village: { label: 'Village', r: 22, rate: 0.45, cap: 90,  base: 0 },
   fort:    { label: 'Fort',    r: 25, rate: 0.18, cap: 120, base: 0.5 }, // forts start with 1.5x defense
+  barracks:{ label: 'Barracks',r: 24, rate: 0.7,  cap: 110, base: 0 },   // troops marching out of it move faster
+  watch:   { label: 'Watchtower', r: 23, rate: 0.2, cap: 80, base: 0 },  // shoots enemy troops marching nearby
+  market:  { label: 'Market',  r: 25, rate: 0.25, cap: 80,  base: 0 },   // boosts production of connected buildings
+};
+const BARRACKS_SPEED = 1.7, MUD_SPEED = 0.5;
+const WATCH_RANGE = 135, WATCH_COOLDOWN = 0.7;   // one kill per shot; upgrades shoot faster
+const MARKET_BOOST = 0.25, MARKET_CAP = 0.75;    // +25% per connected market (+10% per market level)
+
+/* enemy personalities: multipliers / offsets on top of the difficulty settings */
+const PERS = {
+  balanced: { label: 'Balanced', desc: 'No strong habits.', interval: 1, margin: 0, rash: 0, invest: 1, funnel: 1, keep: 0.85 },
+  rusher:   { label: 'Rusher',   desc: 'Attacks early and often, rarely upgrades.', interval: 0.75, margin: -0.15, rash: 0.2, invest: 0.25, funnel: 1.25, keep: 0.92 },
+  turtle:   { label: 'Turtle',   desc: 'Upgrades often and likes to strike with a big army.', interval: 1.15, margin: 0.1, rash: -0.15, invest: 1.4, funnel: 0.9, keep: 0.78 },
+  expander: { label: 'Expander', desc: 'Grabs neutral buildings first, then overwhelms.', interval: 0.9, margin: 0, rash: 0, invest: 0.8, funnel: 1, keep: 0.85 },
+  hunter:   { label: 'Hunter',   desc: 'Goes after you, especially where you are weak or already fighting.', interval: 0.95, margin: -0.05, rash: 0.05, invest: 0.8, funnel: 1.15, keep: 0.85 },
 };
 const MAXLVL = 3;                        // each upgrade level: +50% production and +0.5 defense
 const SPEED = 120;                       // troop travel speed (px/s)
@@ -246,25 +293,40 @@ let diffKey = 'normal';
 const D = () => DIFFS[diffKey];
 
 const LEVELS = [
-  // forts = share of tower nodes on the map;
-  // loops = how many road loops are kept (0 = a tree: one route between castles, so only one front). Omitted = all.
-  { name: 'First Steps',   n: 7,  en: 1, ai: 0.0,  bonus: 0,  forts: 0, loops: 0,
+  // mix = share of each special building among neutrals; foes = enemy personalities (red, violet, amber);
+  // par = seconds for the speed star; loops = how many road loops are kept (0 = a tree: one route, one front; omitted = all);
+  // twists: river (number of bridges), mud / oneway (share of roads), fog
+  { name: 'First Steps',   n: 7,  en: 1, ai: 0.0,  bonus: 0,  par: 90, loops: 0, foes: ['balanced'],
     tip: 'Tap your castle, then a building connected by road, to send troops. Capture every enemy building.',
     tipM: 'Drag from your castle to a building connected by road to send troops. Capture every enemy building.' },
-  { name: 'Crossroads',    n: 9,  en: 1, ai: 0.2,  bonus: 3,  forts: 0, loops: 0,
+  { name: 'Crossroads',    n: 9,  en: 1, ai: 0.2,  bonus: 3,  par: 110, loops: 0, foes: ['balanced'],
     tip: 'NEW: Upgrades. Select a building and tap the gold ▲ above it for more production and defense.',
     tipM: 'NEW: Upgrades. Tap one of your buildings and press Upgrade for more production and defense.' },
-  { name: 'Iron Hills',    n: 10, en: 1, ai: 0.4,  bonus: 6,  forts: 0.25, loops: 1,
+  { name: 'Iron Hills',    n: 10, en: 1, ai: 0.4,  bonus: 6,  par: 120, loops: 1, foes: ['balanced'], mix: { fort: 0.25 },
     tip: 'NEW: Towers. They defend at 1.5x, so bring extra troops.' },
-  { name: 'Winding Roads', n: 12, en: 1, ai: 0.45, bonus: 6,  forts: 0.2, loops: 3,
-    tip: 'Roads now loop, so attacks can come from more than one side.' },
-  { name: 'Fortress Line', n: 13, en: 1, ai: 0.6,  bonus: 10, forts: 0.5, loops: 6 },
-  { name: 'Pincer',        n: 14, en: 1, ai: 0.65, bonus: 10, forts: 0.2 },
-  { name: 'Wildlands',     n: 16, en: 1, ai: 0.75, bonus: 14, forts: 0.3 },
-  { name: 'Twin Crowns',   n: 17, en: 2, ai: 0.7,  bonus: 8,  forts: 0.2,
+  { name: 'Winding Roads', n: 12, en: 1, ai: 0.45, bonus: 6,  par: 150, loops: 3, foes: ['rusher'], mix: { fort: 0.2 },
+    tip: 'Roads now loop. This enemy is a Rusher: expect early attacks.' },
+  { name: 'Fortress Line', n: 13, en: 1, ai: 0.6,  bonus: 10, par: 170, loops: 6, foes: ['turtle'], mix: { fort: 0.4, barracks: 0.18 },
+    tip: 'NEW: Barracks. Troops marching out of one move much faster.' },
+  { name: 'Pincer',        n: 14, en: 1, ai: 0.65, bonus: 10, par: 150, foes: ['expander'], mix: { fort: 0.2, barracks: 0.15 },
+    tip: 'This enemy is an Expander: it races you for neutral buildings.' },
+  { name: 'Wildlands',     n: 16, en: 1, ai: 0.75, bonus: 14, par: 140, foes: ['hunter'], mix: { fort: 0.2, barracks: 0.1, watch: 0.15 },
+    tip: 'NEW: Watchtowers. They shoot enemy troops marching past.' },
+  { name: 'Twin Crowns',   n: 17, en: 2, ai: 0.7,  bonus: 8,  par: 160, foes: ['rusher', 'turtle'], mix: { fort: 0.15, barracks: 0.1, watch: 0.1 },
     tip: 'NEW: Two enemies! Hold one front while you push the other.' },
-  { name: 'Iron Tide',     n: 18, en: 2, ai: 0.9,  bonus: 18, forts: 0.4 },
-  { name: 'Domination',    n: 20, en: 3, ai: 1.0,  bonus: 20, forts: 0.35 },
+  { name: 'Iron Tide',     n: 18, en: 2, ai: 0.9,  bonus: 18, par: 200, foes: ['turtle', 'hunter'], mix: { fort: 0.25, barracks: 0.1, watch: 0.1, market: 0.15 },
+    tip: 'NEW: Markets. They boost production in connected buildings.' },
+  { name: 'Domination',    n: 20, en: 3, ai: 1.0,  bonus: 20, par: 190, foes: ['rusher', 'turtle', 'expander'], mix: { fort: 0.2, barracks: 0.1, watch: 0.1, market: 0.1 } },
+  { name: 'River Crossing', n: 16, en: 1, ai: 0.85, bonus: 18, par: 210, river: 2, foes: ['turtle'], mix: { fort: 0.15, barracks: 0.1, watch: 0.2, market: 0.1 },
+    tip: 'NEW: Rivers. The only way across is over the bridges.' },
+  { name: 'Mudlands',      n: 17, en: 2, ai: 0.8,  bonus: 12, par: 140, mud: 0.35, foes: ['expander', 'rusher'], mix: { fort: 0.15, barracks: 0.2, watch: 0.1, market: 0.1 },
+    tip: 'NEW: Mud. Dark roads halve marching speed. Barracks help you through.' },
+  { name: 'One Way',       n: 17, en: 2, ai: 0.8,  bonus: 12, par: 170, oneway: 0.35, foes: ['hunter', 'turtle'], mix: { fort: 0.15, barracks: 0.15, watch: 0.1, market: 0.1 },
+    tip: 'NEW: One-way roads. Troops follow the arrows only.' },
+  { name: 'Black Fog',     n: 18, en: 2, ai: 0.85, bonus: 14, par: 150, fog: true, foes: ['hunter', 'expander'], mix: { fort: 0.15, barracks: 0.1, watch: 0.15, market: 0.1 },
+    tip: 'NEW: Fog. You only see next to your buildings. Watchtowers see further.' },
+  { name: 'Last Stand',    n: 20, en: 3, ai: 1.0,  bonus: 20, par: 210, mud: 0.2, oneway: 0.2, foes: ['hunter', 'turtle', 'rusher'], mix: { fort: 0.2, barracks: 0.12, watch: 0.12, market: 0.12 },
+    tip: 'Everything at once: mud, one-way roads and three enemies.' },
 ];
 const UPGRADES_FROM = 1;                 // upgrades (yours and the AI's) unlock on this level index and stay on for every later one
 LEVELS.forEach((L, i) => L.canUpgrade = i >= UPGRADES_FROM);
@@ -273,9 +335,12 @@ LEVELS.forEach((L, i) => L.canUpgrade = i >= UPGRADES_FROM);
 const $ = id => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const mult = n => 1 + TYPES[n.type].base + 0.5 * n.lvl;
+const mult = n => 1 + TYPES[n.type].base + 0.5 * n.lvl + (n.owner === 1 ? G.mod.def : 0);
 const rate = n => TYPES[n.type].rate * (1 + 0.5 * n.lvl);
-const upCost = n => 10 + 8 * n.lvl;
+const marketBoost = n => 1 + Math.min(MARKET_CAP, n.nb.reduce((a, m) => a + (m.type === 'market' && m.owner === n.owner ? MARKET_BOOST + 0.1 * m.lvl : 0), 0));
+const output = n => rate(n) * marketBoost(n) * (n.owner > 1 ? D().prod : G.mod.prod);   // troops per second
+const upCost = n => Math.round((10 + 8 * n.lvl) * (n.owner === 1 ? G.mod.cost : 1));
+const fmt = v => +v.toFixed(2);
 function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function load(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
 
@@ -285,12 +350,117 @@ let sel = [], drag = null, hover = null, mouse = { x: 0, y: 0 };
 let inspect = null, camY = 0;            // touch: building shown in the bottom drawer, and how far the map is slid up to keep it in view
 let unlocked = parseInt(load('dom_unlocked', '0'), 10) || 0;
 
+/* ============ career: stars, points, shop, perks ============ */
+const STAR_NAMES = ['Win the level', 'Beat the time', 'Lose no buildings'];
+const STAR_POINTS = 15;
+const DIFF_PAY = { easy: 0.75, normal: 1, hard: 1.5 };
+const clearPay = (li, k) => Math.round((10 + 2 * li) * DIFF_PAY[k]);
+const SHOP = {
+  troops:  { name: 'Reinforcements', desc: '+6 troops in your castle at the start', cost: [30, 60, 100] },
+  outpost: { name: 'Outpost',        desc: 'A building next to your castle starts as yours', cost: [80, 180] },
+  veteran: { name: 'Veteran Castle', desc: 'Your castle starts at level 1 (once upgrades are unlocked)', cost: [150] },
+  boots:   { name: 'Swift Boots',    desc: 'Your troops march 8% faster', cost: [40, 80, 130] },
+  mason:   { name: 'Masonry',        desc: 'Your upgrades cost 10% less', cost: [40, 80, 130] },
+  scout:   { name: 'Scout Network',  desc: 'Choose from 4 perks after a win instead of 3', cost: [100] },
+};
+const PERKS = {
+  march:    { name: 'Forced March', desc: 'Your troops march 30% faster', apply: g => g.mod.speed *= 1.3 },
+  walls:    { name: 'Stone Walls',  desc: '+25% defense on all your buildings', apply: g => g.mod.def += 0.25 },
+  harvest:  { name: 'Good Harvest', desc: '+25% troop production', apply: g => g.mod.prod *= 1.25 },
+  warchest: { name: 'War Party',    desc: '+25 troops in your castle at the start', apply: g => g.nodes[0].troops += 25 },
+  sabotage: { name: 'Sabotage',     desc: 'Enemy castles start with 35% fewer troops', apply: g => g.nodes.forEach(n => { if (n.owner > 1) n.troops = Math.ceil(n.troops * 0.65); }) },
+  builders: { name: 'Free Hands',   desc: 'Your upgrades cost 35% less', apply: g => g.mod.cost *= 0.65 },
+  ambush:   { name: 'Surprise',     desc: 'Enemies wait 12 seconds before acting', apply: g => { for (const k in g.ai) g.ai[k].t += 12; } },
+};
+const parse = (k, d) => { try { return JSON.parse(load(k, '')) || d; } catch (e) { return d; } };
+let career = parse('dom_career', null);
+if (!career) {            // first run with stars: pay out the levels already beaten
+  career = { points: 0, stars: [], owned: {}, perk: null, offer: null };
+  for (let i = 0; i < unlocked; i++) { career.stars[i] = 1; career.points += clearPay(i, 'normal') + STAR_POINTS; }
+}
+const saveCareer = () => save('dom_career', JSON.stringify(career));
+saveCareer();
+const owned = k => career.owned[k] || 0;
+const starCount = bits => [1, 2, 4].filter(b => bits & b).length;
+const starText = bits => [1, 2, 4].map(b => bits & b ? '★' : '☆').join('');
+
+function applyBoons(g) {
+  const home = g.nodes[0];
+  home.troops += 6 * owned('troops');
+  g.mod.speed *= 1 + 0.08 * owned('boots');
+  g.mod.cost *= 1 - 0.1 * owned('mason');
+  if (owned('veteran') && g.L.canUpgrade) home.lvl = 1;
+  home.adj.filter(n => n.owner === 0).sort((a, b) => (a.type !== 'village') - (b.type !== 'village') || dist(home, a) - dist(home, b))
+    .slice(0, owned('outpost')).forEach(n => { n.owner = 1; n.troops = 8; });
+  if (g.perk) PERKS[g.perk].apply(g);
+}
+function rollOffer() {
+  const keys = Object.keys(PERKS).filter(k => k !== 'builders' || unlocked >= UPGRADES_FROM);
+  for (let i = keys.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [keys[i], keys[j]] = [keys[j], keys[i]]; }
+  return keys.slice(0, 3 + owned('scout'));
+}
+/* called once when a level is won */
+function reward() {
+  const li = G.li, before = career.stars[li] || 0;
+  const got = 1 | (G.time <= G.L.par ? 2 : 0) | (G.lost === 0 ? 4 : 0);
+  const fresh = starCount(got & ~before), first = !(before & 1);
+  const pay = Math.round(clearPay(li, diffKey) * (first ? 1 : 0.4)), bonus = fresh * STAR_POINTS;
+  career.stars[li] = before | got; career.points += pay + bonus;
+  career.perk = null; career.offer = rollOffer(); saveCareer();
+  return { got, pay, bonus, fresh, first };
+}
+function pickPerk(k) { career.perk = k; career.offer = null; saveCareer(); }
+const perkCards = () => career.offer ? `<div class="perks"><h3>Pick a perk for your next level</h3>${career.offer.map(k =>
+  `<button data-perk="${k}"><b>${PERKS[k].name}</b><small>${PERKS[k].desc}</small></button>`).join('')}</div>`
+  : career.perk ? `<div class="perks"><h3>Next level perk: ${PERKS[career.perk].name}</h3><small>${PERKS[career.perk].desc}. Lasts until you win a level.</small></div>` : '';
+function bindPerks(el, done) { el.querySelectorAll('[data-perk]').forEach(b => b.onclick = () => { pickPerk(b.dataset.perk); sfx('upgrade'); done(); }); }
+
+/* ============ sound & vibration (synthesised, no audio files) ============ */
+let soundOn = load('dom_sound', '1') === '1', vibeOn = load('dom_vibe', '1') === '1';
+let AC = null; const lastPlay = {};
+function wakeAudio() {
+  if (!soundOn) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {}
+}
+document.addEventListener('pointerdown', wakeAudio, true);
+document.addEventListener('pointerup', wakeAudio, true);
+document.addEventListener('keydown', wakeAudio, true);
+/* each sound: list of [start, frequency, end frequency, length, waveform, volume] */
+const SFX = {
+  send:    [[0, 330, 520, 0.09, 'triangle', 0.16]],
+  capture: [[0, 523, 523, 0.09, 'square', 0.09], [0.08, 784, 784, 0.16, 'square', 0.09]],
+  lost:    [[0, 300, 220, 0.14, 'sawtooth', 0.1], [0.12, 200, 120, 0.22, 'sawtooth', 0.1]],
+  upgrade: [[0, 440, 660, 0.08, 'square', 0.08], [0.07, 660, 990, 0.12, 'square', 0.08]],
+  battle:  [[0, 160, 70, 0.07, 'square', 0.05]],
+  shot:    [[0, 1200, 400, 0.05, 'triangle', 0.05]],
+  deny:    [[0, 160, 130, 0.12, 'square', 0.08]],
+  win:     [[0, 523, 523, 0.12, 'square', 0.1], [0.12, 659, 659, 0.12, 'square', 0.1], [0.24, 784, 784, 0.12, 'square', 0.1], [0.36, 1047, 1047, 0.4, 'square', 0.1]],
+  lose:    [[0, 392, 370, 0.22, 'triangle', 0.18], [0.22, 311, 294, 0.22, 'triangle', 0.18], [0.44, 233, 155, 0.5, 'triangle', 0.18]],
+};
+const GAP = { battle: 0.16, shot: 0.12, send: 0.05 };
+const BUZZ = { send: 8, capture: 25, lost: [40, 40, 40], upgrade: 18, deny: 30, win: [30, 50, 30, 50, 90], lose: [120, 60, 120] };
+function sfx(name) {
+  if (vibeOn && BUZZ[name] && navigator.vibrate) try { navigator.vibrate(BUZZ[name]); } catch (e) {}
+  if (!soundOn || !AC || AC.state !== 'running') return;
+  const now = AC.currentTime;
+  if (now - (lastPlay[name] || -9) < (GAP[name] || 0.03)) return;
+  lastPlay[name] = now;
+  for (const [at, f0, f1, len, type, vol] of SFX[name]) {
+    const o = AC.createOscillator(), g = AC.createGain(), t = now + at;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+}
+
 /* ============ level generation ============ */
 function makeNode(type, x, y, owner, troops) {
-  return { type, x, y, owner, troops, lvl: 0, dmg: 0, acc: 0, siege: null, bt: 0, flash: 0, id: 0 };
+  return { type, x, y, owner, troops, lvl: 0, dmg: 0, acc: 0, siege: null, bt: 0, flash: 0, cd: 0, id: 0 };
 }
+const riverX = y => LW / 2 + Math.sin(y / 95) * 28;     // river course, in landscape coordinates
 function genLevel(li) {
-  const L = LEVELS[li], rnd = mulberry(li * 7919 + 13);
+  const L = LEVELS[li], rnd = mulberry(li * 7919 + 13), mix = Object.entries(L.mix || {});
+  const lv = Math.min(li, 9);                            // neutral garrisons stop growing after level 10
   const nodes = [];
   nodes.push(makeNode('hub', 110, H / 2, 1, 25));
   const epos = [
@@ -305,29 +475,33 @@ function genLevel(li) {
     tries++;
     if (tries % 800 === 0) minD -= 8;
     const x = 55 + rnd() * (W - 110), y = 55 + rnd() * (H - 110);
+    if (L.river && Math.abs(x - riverX(y)) < 62) continue;
     if (nodes.some(n => Math.hypot(n.x - x, n.y - y) < minD + (n.type === 'hub' ? 35 : 0))) continue;
-    const roll = rnd(), fortP = L.forts;
-    let type = 'village', troops;
-    if (roll < fortP) type = 'fort';
-    if (type === 'village') troops = 8 + Math.floor(rnd() * 8) + li * 2;
-    else troops = 14 + Math.floor(rnd() * 10) + li * 3;
+    let roll = rnd(), type = 'village';
+    for (const [k, share] of mix) { if (roll < share) { type = k; break; } roll -= share; }
+    const troops = type === 'village' ? 8 + Math.floor(rnd() * 8) + lv * 2 : 14 + Math.floor(rnd() * 10) + lv * 3;
     nodes.push(makeNode(type, x, y, 0, troops));
   }
-  if (L.forts > 0 && !nodes.some(n => n.type === 'fort')) {  // a level that has towers always shows at least one
-    const v = nodes.filter(n => n.owner === 0).sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2))[0];
-    if (v) { v.type = 'fort'; v.troops = 18 + li * 3; }
+  for (const [k] of mix) {               // a level that has a special building always shows at least one
+    if (nodes.some(n => n.type === k)) continue;
+    const v = nodes.filter(n => n.owner === 0 && n.type === 'village').sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2))[0];
+    if (v) { v.type = k; v.troops = 18 + lv * 3; }
   }
   nodes.forEach((n, i) => n.id = i);
-  buildEdges(nodes, L.loops);
+  const edges = buildEdges(nodes, L, rnd);
   const ai = {};
-  for (let i = 0; i < L.en; i++) ai[2 + i] = { t: 1.5 + i * 0.7 };
-  return { nodes, squads: [], parts: [], rings: [], li, L, ai, over: false, time: 0 };
+  for (let i = 0; i < L.en; i++) ai[2 + i] = { t: 1.5 + i * 0.7, p: L.foes[i] };
+  const river = L.river ? Array.from({ length: 81 }, (_, i) => { const y = -700 + i * 25; return { x: riverX(y), y }; }) : null;
+  return { nodes, edges, river, squads: [], parts: [], rings: [], shots: [], li, L, ai, over: false, time: 0, lost: 0,
+    mod: { speed: 1, def: 0, prod: 1, cost: 1 }, perk: null };
 }
 
 /* Routes: Gabriel graph (connected, no edge passes "through" another node), then
    long edges are pruned as long as the map stays connected. With `loops` set, the roads are cut down to the
-   shortest spanning tree plus that many of the shortest extra roads. Troops only move along edges. */
-function buildEdges(nodes, loops) {
+   shortest spanning tree plus that many of the shortest extra roads. Twists then add rivers, mud and one-way roads.
+   Troops only move along edges. Each node gets adj (can march to), radj (can march here) and nb (either). */
+function buildEdges(nodes, L, rnd) {
+  const loops = L.loops;
   let edges = [];
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
     const a = nodes[i], b = nodes[j], d = dist(a, b), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
@@ -354,19 +528,63 @@ function buildEdges(nodes, loops) {
     }
     edges = tree.concat(extra.slice(0, loops));
   }
-  nodes.forEach(n => n.adj = []);
-  edges.forEach(([a, b]) => { a.adj.push(b); b.adj.push(a); });
+  if (L.river) {                       // only a few bridges cross the water
+    const crosses = ([a, b]) => (a.x < riverX(a.y)) !== (b.x < riverX(b.y));
+    const over = edges.filter(crosses).sort((p, q) => p[2] - q[2]), bridges = [];
+    const any = [];
+    for (const a of nodes) for (const b of nodes) if (a.id < b.id) any.push([a, b, dist(a, b)]);
+    for (const e of over.concat(any.filter(crosses).sort((p, q) => p[2] - q[2]))) {
+      if (bridges.length < L.river && bridges.every(o => Math.abs(o[0].y + o[1].y - e[0].y - e[1].y) / 2 > 150)) bridges.push(e);
+    }
+    edges = edges.filter(e => !crosses(e)).concat(bridges);
+    // reconnect anything the cut stranded, preferring roads that stay on one bank
+    const spare = [];
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) spare.push([nodes[i], nodes[j], dist(nodes[i], nodes[j])]);
+    spare.sort((p, q) => crosses(p) - crosses(q) || p[2] - q[2]);
+    const root = new Map(nodes.map(n => [n, n])), find = n => root.get(n) === n ? n : find(root.get(n));
+    for (const [a, b] of edges) root.set(find(a), find(b));
+    for (const e of spare) if (find(e[0]) !== find(e[1])) { root.set(find(e[0]), find(e[1])); edges.push(e); }
+    edges.forEach(e => e.bridge = crosses(e));
+  }
+  const out = edges.map(e => ({ a: e[0], b: e[1], mud: false, one: false, bridge: !!e.bridge }));
+  const link = () => {
+    nodes.forEach(n => { n.adj = []; n.radj = []; n.nb = []; n.way = new Map(); });
+    for (const e of out) {
+      const { a, b } = e;
+      a.adj.push(b); b.radj.push(a);
+      if (!e.one) { b.adj.push(a); a.radj.push(b); }
+      a.nb.push(b); b.nb.push(a); a.way.set(b, e); b.way.set(a, e);
+    }
+  };
+  link();
+  const shuffled = () => [...out].map(e => [rnd(), e]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  if (L.oneway) {                      // direct roads one at a time, keeping every building reachable from every other
+    const all = key => { const seen = new Set([nodes[0]]), q = [nodes[0]]; while (q.length) for (const m of q.pop()[key]) if (!seen.has(m)) { seen.add(m); q.push(m); } return seen.size === nodes.length; };
+    let left = Math.round(out.length * L.oneway);
+    for (const e of shuffled()) {
+      if (!left) break;
+      if (e.a.type === 'hub' || e.b.type === 'hub') continue;
+      if (rnd() < 0.5) [e.a, e.b] = [e.b, e.a];
+      e.one = true; link();
+      if (all('adj') && all('radj')) left--; else { e.one = false; link(); }
+    }
+  }
+  if (L.mud) shuffled().filter(e => e.a.type !== 'hub' && e.b.type !== 'hub').slice(0, Math.round(out.length * L.mud)).forEach(e => e.mud = true);
+  return out;
 }
 
 function startLevel(li) {
   W = LW; H = LH;
   G = genLevel(li);
   G.portrait = false;
+  G.perk = career.perk;
+  applyBoons(G);
   sel = []; drag = null; setPaused(false); inspectNode(null);
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
   $('lvlName').textContent = MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`;
   const tip = (MOBILE && G.L.tipM) || G.L.tip;
-  if (tip) G.tip = { t: 12, text: tip };
+  const who = G.L.foes.map((p, i) => `${NAME[2 + i]}: ${PERS[p].label}`).join(' · ');
+  G.tip = { t: tip ? 12 : 7, text: tip || who };
   orient(); resize();
   updateHud();
 }
@@ -384,12 +602,17 @@ function findPath(from, to) {
     done.add(u);
     if (u === to) break;
     if (u !== from && u.owner !== from.owner) continue;          // can't pass through non-owned nodes
-    for (const v of u.adj) { const nd = D.get(u) + dist(u, v); if (!D.has(v) || nd < D.get(v)) { D.set(v, nd); prev.set(v, u); } }
+    for (const v of u.adj) { const nd = D.get(u) + dist(u, v) / (u.way.get(v).mud ? MUD_SPEED : 1) / (u.type === 'barracks' ? BARRACKS_SPEED : 1); if (!D.has(v) || nd < D.get(v)) { D.set(v, nd); prev.set(v, u); } }
   }
   if (!done.has(to)) return null;
   const path = [];
   for (let n = to; n !== from; n = prev.get(n)) path.unshift(n);
   return path;
+}
+/* seconds to march one road: mud slows, leaving a barracks you hold speeds up */
+function legTime(a, b, owner) {
+  const k = (a.way.get(b).mud ? MUD_SPEED : 1) * (a.type === 'barracks' && a.owner === owner ? BARRACKS_SPEED : 1) * (owner === 1 ? G.mod.speed : 1);
+  return Math.max(0.3, dist(a, b) / (SPEED * k));
 }
 function sendAmount(from, to, amt) {
   amt = Math.min(Math.floor(amt), from.troops);
@@ -399,7 +622,8 @@ function sendAmount(from, to, amt) {
   from.troops -= amt;
   if (from.troops === 0) from.dmg = 0;
   const first = path[0];
-  G.squads.push({ owner: from.owner, n: amt, x0: from.x, y0: from.y, x1: first.x, y1: first.y, t: 0, dur: Math.max(0.3, dist(from, first) / SPEED), target: first, route: path, i: 0 });
+  G.squads.push({ owner: from.owner, n: amt, x0: from.x, y0: from.y, x1: first.x, y1: first.y, t: 0, dur: legTime(from, first, from.owner), from, target: first, route: path, i: 0 });
+  if (from.owner === 1) sfx('send');
   return true;
 }
 function upgrade(n) {
@@ -408,6 +632,7 @@ function upgrade(n) {
   if (n.troops < c + 1) return false;
   n.troops -= c; n.lvl++; n.dmg = 0; n.flash = 0.4;
   G.rings.push({ x: n.x, y: n.y, r: TYPES[n.type].r, life: 0.5, max: 0.5, color: '#ffd166' });
+  if (n.owner === 1) sfx('upgrade');
   return true;
 }
 
@@ -424,6 +649,8 @@ function arrive(s) {
   }
 }
 function capture(nd) {
+  if (nd.owner === 1) { G.lost++; sfx('lost'); }
+  else if (nd.siege.owner === 1) sfx('capture');
   nd.owner = nd.siege.owner; nd.troops = nd.siege.n; nd.siege = null;
   nd.lvl = 0; nd.dmg = 0; nd.acc = 0; nd.flash = 0.6;
   G.rings.push({ x: nd.x, y: nd.y, r: TYPES[nd.type].r, life: 0.8, max: 0.8, color: COL[nd.owner] });
@@ -450,17 +677,49 @@ function combatRound(nd) {
   nd.dmg -= killed * m; nd.troops -= killed;
   if (nd.troops <= 0) nd.dmg = 0;
   sg.n -= dHits;
-  spark(nd, COL[sg.owner], Math.min(6, 1 + pairs)); spark(nd, COL[nd.owner], Math.min(4, 1 + pairs / 2));
+  if (!G.seen || G.seen.has(nd)) {
+    spark(nd, COL[sg.owner], Math.min(6, 1 + pairs)); spark(nd, COL[nd.owner], Math.min(4, 1 + pairs / 2));
+    if (sg.owner === 1 || nd.owner === 1) sfx('battle');
+  }
   if (sg.n <= 0) { nd.siege = null; nd.dmg = 0; return; }       // defense held
   if (nd.troops <= 0) capture(nd);
 }
+const squadPos = q => ({ x: q.x0 + (q.x1 - q.x0) * q.t, y: q.y0 + (q.y1 - q.y0) * q.t });
+/* fog levels: the buildings you can currently see, or null when everything is visible */
+function vision() {
+  if (!G.L.fog || G.over) return null;
+  const seen = new Set();
+  for (const n of G.nodes) if (n.owner === 1) {
+    seen.add(n);
+    for (const m of n.nb) { seen.add(m); if (n.type === 'watch') m.nb.forEach(o => seen.add(o)); }
+  }
+  return seen;
+}
+const squadSeen = q => !G.seen || q.owner === 1 || G.seen.has(q.from) || G.seen.has(q.target);
+function shoot(nd, dt) {
+  nd.cd -= dt;
+  if (nd.cd > 0) return;
+  let best = null, bd = WATCH_RANGE;
+  for (const q of G.squads) {
+    if (q.owner === nd.owner || q.n < 1) continue;
+    const p = squadPos(q), d = Math.hypot(p.x - nd.x, p.y - nd.y);
+    if (d < bd) { bd = d; best = q; }
+  }
+  if (!best) return;
+  nd.cd = WATCH_COOLDOWN / (1 + 0.5 * nd.lvl);
+  best.n--;
+  if (squadSeen(best)) { const p = squadPos(best); G.shots.push({ x0: nd.x, y0: nd.y - 30 * UI, x1: p.x, y1: p.y, life: 0.14, color: COL[nd.owner] }); sfx('shot'); }
+  if (best.n < 1) G.squads.splice(G.squads.indexOf(best), 1);
+}
 function update(dt) {
   G.time += dt;
+  G.seen = vision();
   for (const nd of G.nodes) {
     if (nd.flash > 0) nd.flash -= dt;
     if (nd.owner !== 0) {
       const T = TYPES[nd.type];
-      if (nd.troops < T.cap) { nd.acc += rate(nd) * (nd.owner > 1 ? D().prod : 1) * dt; while (nd.acc >= 1) { nd.acc -= 1; nd.troops++; } }
+      if (nd.type === 'watch') shoot(nd, dt);
+      if (nd.troops < T.cap) { nd.acc += output(nd) * dt; while (nd.acc >= 1) { nd.acc -= 1; nd.troops++; } }
     }
     if (nd.siege) { nd.bt += dt; while (nd.siege && nd.bt >= ROUND) { nd.bt -= ROUND; combatRound(nd); } }
     else nd.bt = 0;
@@ -471,11 +730,12 @@ function update(dt) {
       const nd = s.target;
       if (s.route && s.i < s.route.length - 1 && nd.owner === s.owner) {   // pass through own node, continue along route
         const nx = s.route[++s.i];
-        s.x0 = nd.x; s.y0 = nd.y; s.x1 = nx.x; s.y1 = nx.y; s.target = nx; s.t = 0; s.dur = Math.max(0.3, dist(nd, nx) / SPEED);
+        s.x0 = nd.x; s.y0 = nd.y; s.x1 = nx.x; s.y1 = nx.y; s.from = nd; s.target = nx; s.t = 0; s.dur = legTime(nd, nx, s.owner);
       } else { arrive(s); G.squads.splice(i, 1); }
     }
   }
-  for (const f in G.ai) { const a = G.ai[f]; a.t -= dt; if (a.t <= 0) { a.t = (3.0 - 1.9 * G.L.ai) * D().interval + Math.random() * 0.6; aiThink(+f); } }
+  for (const f in G.ai) { const a = G.ai[f]; a.t -= dt; if (a.t <= 0) { a.t = (3.0 - 1.9 * G.L.ai) * D().interval * PERS[a.p].interval + Math.random() * 0.6; aiThink(+f); } }
+  for (let i = G.shots.length - 1; i >= 0; i--) { G.shots[i].life -= dt; if (G.shots[i].life <= 0) G.shots.splice(i, 1); }
   for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.life <= 0) G.parts.splice(i, 1); }
   for (let i = G.rings.length - 1; i >= 0; i--) { G.rings[i].life -= dt; if (G.rings[i].life <= 0) G.rings.splice(i, 1); }
   checkEnd();
@@ -484,41 +744,44 @@ function update(dt) {
 /* ============ enemy AI ============ */
 function strength(t, from) {
   const d = dist(t, from);
-  return t.troops * mult(t) + (t.owner ? rate(t) * d / SPEED : 0) + 2;
+  return t.troops * mult(t) + (t.owner ? output(t) * d / SPEED : 0) + 2;
 }
 function aiThink(owner) {
   const lv = G.L, mine = G.nodes.filter(n => n.owner === owner);
   if (!mine.length) return;
+  const kind = G.ai[owner] ? G.ai[owner].p : 'balanced', P = PERS[kind];
   // hops from each of my nodes to the front line (a node touching something not mine)
   const hop = new Map(), bq = [];
   for (const n of mine) if (n.adj.some(a => a.owner !== owner)) { hop.set(n, 0); bq.push(n); }
-  for (let i = 0; i < bq.length; i++) for (const a of bq[i].adj) if (a.owner === owner && !hop.has(a)) { hop.set(a, hop.get(bq[i]) + 1); bq.push(a); }
+  for (let i = 0; i < bq.length; i++) for (const a of bq[i].radj) if (a.owner === owner && !hop.has(a)) { hop.set(a, hop.get(bq[i]) + 1); bq.push(a); }
   const inbound = new Map();
   for (const s of G.squads) if (s.owner === owner) inbound.set(s.target, (inbound.get(s.target) || 0) + s.n);
-  const margin = Math.max(1.05, 1.5 - 0.3 * lv.ai + D().margin), dg = D();
+  const dg = D(), margin = Math.max(1.05, 1.5 - 0.3 * lv.ai + dg.margin + P.margin);
   mine.sort((a, b) => b.troops - a.troops);
   for (const n of mine) {
     // defend: pull help from the strongest nearby ally
     if (n.siege) {
-      const helper = n.adj.filter(a => a.owner === owner && !a.siege && a.troops > 20).sort((a, b) => b.troops - a.troops)[0];
+      const helper = n.radj.filter(a => a.owner === owner && !a.siege && a.troops > 20).sort((a, b) => b.troops - a.troops)[0];
       if (helper) sendAmount(helper, n, Math.min(helper.troops * 0.5, n.siege.n + 6));
       continue;
     }
     // invest in upgrades (only when the level has unlocked them; a failed attempt doesn't waste the node's turn)
     const cap = Math.min(MAXLVL, Math.max(0, 1 + Math.floor(lv.ai * 2) + dg.boostCap));
-    if (lv.canUpgrade && n.troops >= upCost(n) + 12 && n.lvl < cap && Math.random() < 0.35 * dg.invest && upgrade(n)) continue;
+    if (lv.canUpgrade && n.troops >= upCost(n) + 12 && n.lvl < cap && Math.random() < 0.35 * dg.invest * P.invest && upgrade(n)) continue;
     if (n.troops < 8) continue;
     const targets = n.adj.filter(t => t.owner !== owner);
     if (!targets.length) {                 // interior node: funnel troops toward the front line
       // tendency to move up to the front grows with level AI skill and difficulty: early/easy AIs let troops sit idle
-      if (n.troops < 12 || !hop.has(n) || Math.random() > Math.min(1, (0.15 + 0.85 * lv.ai) * dg.funnel)) continue;
+      if (n.troops < 12 || !hop.has(n) || Math.random() > Math.min(1, (0.15 + 0.85 * lv.ai) * dg.funnel * P.funnel)) continue;
       const next = n.adj.filter(a => a.owner === owner && hop.has(a)).sort((a, b) => hop.get(a) - hop.get(b))[0];
       if (next && hop.get(next) < hop.get(n)) sendAmount(n, next, n.troops * Math.min(0.9, 0.4 + 0.4 * lv.ai * dg.funnel));
       continue;
     }
     let best = null, bs = 1e9;
     for (const t of targets) {
-      const sc = dist(n, t) * 0.06 + strength(t, n) * 0.9 - (t.type === 'hub' ? 12 : 0) - (t.owner === 1 ? 4 : 0);
+      let sc = dist(n, t) * 0.06 + strength(t, n) * 0.9 - (t.type === 'hub' ? 12 : t.type === 'market' || t.type === 'barracks' ? 5 : 0) - (t.owner === 1 ? 4 : 0);
+      if (kind === 'expander' && t.owner === 0) sc -= 18;
+      if (kind === 'hunter' && t.owner === 1) sc -= t.siege ? 28 : 16;
       if (sc < bs) { bs = sc; best = t; }
     }
     if (!best) continue;
@@ -526,7 +789,7 @@ function aiThink(owner) {
     if (need <= 0) continue;
     // Hard waits until it has the full amount. Other difficulties sometimes "go full for it": attack with everything
     // available even if it's short (but not with a pointless trickle).
-    const avail = Math.floor(n.troops * 0.85), rash = Math.random() < dg.rash;
+    const avail = Math.floor(n.troops * P.keep), rash = dg.rash > 0 && Math.random() < dg.rash + P.rash;
     if (avail >= need || (rash && avail >= Math.max(6, need * 0.4))) {
       const amt = rash ? avail : need;
       if (sendAmount(n, best, amt)) inbound.set(best, (inbound.get(best) || 0) + amt);
@@ -539,44 +802,81 @@ function checkEnd() {
   if (G.over) return;
   const mineN = G.nodes.some(n => n.owner === 1), mineS = G.squads.some(s => s.owner === 1);
   const foe = G.nodes.some(n => n.owner > 1) || G.squads.some(s => s.owner > 1);
-  if (!foe) { G.over = true; if (G.li + 1 > unlocked) { unlocked = G.li + 1; save('dom_unlocked', unlocked); } showResult(true); }
-  else if (!mineN && !mineS) { G.over = true; showResult(false); }
+  if (!foe) {
+    G.over = true;
+    if (G.li + 1 > unlocked) { unlocked = G.li + 1; save('dom_unlocked', unlocked); }
+    sfx('win'); showResult(reward());
+  } else if (!mineN && !mineS) { G.over = true; sfx('lose'); showResult(null); }
 }
-function showResult(win) {
+function showResult(r) {
   inspectNode(null);
-  const last = G.li >= LEVELS.length - 1;
-  $('card').innerHTML = `<h1>${win ? (last ? 'Total Domination!' : 'Victory!') : 'Defeated'}</h1>
-    <p>${win ? 'Every enemy has been wiped off the map.' : 'You lost your last node.'} (${Math.round(G.time)}s)</p>
-    <div class="row">
-      ${win && !last ? '<button id="rNext" class="on">Next level</button>' : ''}
-      <button id="rRetry">${win ? 'Replay' : 'Try again'}</button><button id="rMenu">Menu</button></div>`;
+  const win = !!r, last = G.li >= LEVELS.length - 1, secs = Math.round(G.time);
+  const detail = [`${secs}s`, `par ${G.L.par}s`, G.lost ? `${G.lost} lost` : 'none lost'];
+  const stars = win ? `<div class="stars">${[1, 2, 4].map((b, i) => `<div class="${r.got & b ? 'on' : ''}"><b>★</b><small>${STAR_NAMES[i]}</small><small>${i === 0 ? detail[0] : i === 1 ? detail[1] : detail[2]}</small></div>`).join('')}</div>
+    <p class="pay">+${r.pay + r.bonus} career points <small>(${r.first ? 'clear' : 'replay'} ${r.pay}${r.fresh ? `, ${r.fresh} new star${r.fresh > 1 ? 's' : ''} ${r.bonus}` : ''}) · ${career.points} total</small></p>` : '';
+  const paint = () => {
+    $('card').innerHTML = `<h1>${win ? (last ? 'Total Domination!' : 'Victory!') : 'Defeated'}</h1>
+      <p>${win ? 'Every enemy has been wiped off the map.' : `You lost your last building after ${secs}s.`}</p>${stars}${win ? perkCards() : ''}
+      <div class="row">
+        ${win && !last ? '<button id="rNext" class="on">Next level</button>' : ''}
+        <button id="rRetry">${win ? 'Replay' : 'Try again'}</button><button id="rMenu">Menu &amp; shop</button></div>`;
+    const li = G.li;
+    if ($('rNext')) $('rNext').onclick = () => startLevel(li + 1);
+    $('rRetry').onclick = () => startLevel(li);
+    $('rMenu').onclick = showMenu;
+    bindPerks($('card'), paint);
+  };
+  paint();
   $('overlay').style.display = 'flex';
-  const li = G.li;
-  if ($('rNext')) $('rNext').onclick = () => startLevel(li + 1);
-  $('rRetry').onclick = () => startLevel(li);
-  $('rMenu').onclick = showMenu;
 }
 const modal = () => $('overlay').style.display === 'flex' || $('menu').style.display === 'block';
 function showMenu() {
   inspectNode(null);
   setPaused(true); $('overlay').style.display = 'none'; $('settings').classList.remove('open');
-  let h = '';
-  LEVELS.forEach((L, i) => {
-    const lock = i > unlocked, done = i < unlocked, next = i === unlocked;
-    const foes = Array.from({ length: L.en }, (_, k) => `<i style="background:${COL[2 + k]}"></i>`).join('');
-    h += `<button data-l="${i}" class="lvl${done ? ' done' : ''}${next ? ' next' : ''}" ${lock ? 'disabled' : ''}>
-      <span class="st">${lock ? '🔒' : done ? '✓' : 'NEW'}</span><span class="num">${i + 1}</span>
-      <span class="nm">${L.name}</span><small>${L.n + 1 + L.en} buildings</small><span class="foes">${foes}</span></button>`;
-  });
-  $('lvlGrid').innerHTML = h;
-  $('lvlGrid').querySelectorAll('[data-l]').forEach(b => b.onclick = () => startLevel(+b.dataset.l));
+  setShop(false);
+  paintMenu();
   const cont = G && !G.over;
   $('bContinue').style.display = cont ? '' : 'none';
   if (cont) $('bContinue').textContent = `Continue level ${G.li + 1} ▸`;
   $('menu').style.display = 'block';
   drawLogo();
 }
-function hideMenu() { $('menu').style.display = 'none'; setPaused(false); }
+function paintMenu() {
+  let h = '', total = 0;
+  LEVELS.forEach((L, i) => {
+    const lock = i > unlocked, done = i < unlocked, next = i === unlocked, bits = career.stars[i] || 0;
+    total += starCount(bits);
+    const foes = L.foes.map((p, k) => `<i style="background:${COL[2 + k]}" title="${PERS[p].label}"></i>`).join('');
+    h += `<button data-l="${i}" class="lvl${done ? ' done' : ''}${next ? ' next' : ''}" ${lock ? 'disabled' : ''}>
+      <span class="st">${lock ? '🔒' : done ? '' : 'NEW'}</span><span class="num">${i + 1}</span>
+      <span class="nm">${L.name}</span><small>${L.foes.map(p => PERS[p].label).join(', ')}</small><span class="foes">${foes}<span class="lstars">${lock ? '' : starText(bits)}</span></span></button>`;
+  });
+  $('lvlGrid').innerHTML = h;
+  $('lvlGrid').querySelectorAll('[data-l]').forEach(b => b.onclick = () => startLevel(+b.dataset.l));
+  $('mScore').textContent = `★ ${total}/${LEVELS.length * 3} · ${career.points} points`;
+  $('mPerks').innerHTML = perkCards();
+  bindPerks($('mPerks'), paintMenu);
+  $('shopList').innerHTML = Object.entries(SHOP).map(([k, it]) => {
+    const t = owned(k), c = it.cost[t];
+    return `<div class="item"><div><b>${it.name}</b> <span class="tiers">${it.cost.map((_, i) => i < t ? '◆' : '◇').join('')}</span><small>${it.desc}</small></div>
+      <button data-buy="${k}" ${c === undefined || c > career.points ? 'disabled' : ''}>${c === undefined ? 'Owned' : `${c} pts`}</button></div>`;
+  }).join('');
+  $('shopList').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const k = b.dataset.buy, c = SHOP[k].cost[owned(k)];
+    if (c === undefined || c > career.points) return;
+    career.points -= c; career.owned[k] = owned(k) + 1; saveCareer(); sfx('upgrade'); paintMenu();
+  });
+  $('shopPts').textContent = `${career.points} points`;
+}
+function setShop(open) { $('shop').hidden = !open; $('levels').hidden = open; }
+function refundShop() {
+  for (const k in career.owned) career.points += SHOP[k].cost.slice(0, owned(k)).reduce((a, b) => a + b, 0);
+  career.owned = {}; saveCareer(); paintMenu();
+}
+function hideMenu() {
+  if (G && G.time === 0) return startLevel(G.li);          // not begun yet: rebuild so new purchases and perks apply
+  $('menu').style.display = 'none'; setPaused(false);
+}
 function drawLogo() {
   const c = $('logoArt'), x = c.getContext('2d');
   x.clearRect(0, 0, c.width, c.height);
@@ -641,6 +941,46 @@ const SPR = {
     '.gggWWggg.',
     'dddddddddd',
   ],
+  barracks: [
+    '..............',
+    '...TTTTTTTT...',
+    '..TTTTTTTTTT..',
+    '.TTTTTTTTTTTT.',
+    'tttttttttttttt',
+    '.wwwwwwwwwwww.',
+    '.wWwwWWWWwwWw.',
+    '.wewwWbbWwwew.',
+    '.wewwWbbWwwew.',
+    '.WWWWWbbWWWWW.',
+  ],
+  watch: [
+    '...wTTT..',
+    '...w.....',
+    '..TTTTT..',
+    '.TTTTTTT.',
+    'ttttttttt',
+    '.wbbbbbw.',
+    '.wbbbbbw.',
+    'wwwwwwwww',
+    '.w.....w.',
+    '.ww...ww.',
+    '.w.w.w.w.',
+    '.w..w..w.',
+    '.w.w.w.w.',
+    'ww.....ww',
+  ],
+  market: [
+    '..............',
+    '.TcTcTcTcTcTc.',
+    'TTccTTccTTccTT',
+    'TTccTTccTTccTT',
+    't.cc.t.cc..t.t',
+    '.w..........w.',
+    '.w.rr.yy.GG.w.',
+    '.wwwwwwwwwwww.',
+    '.wWWWWWWWWWWw.',
+    '.wWWWWWWWWWWw.',
+  ],
   soldier: [
     '.TTT.e',
     '.ppp.w',
@@ -701,7 +1041,8 @@ function blit(c, name, owner, x, y, px, flip = false, white = false) {
   if (flip) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(img, -w / 2, y - h, w, h); c.restore(); }
   else c.drawImage(img, x - w / 2, y - h, w, h);
 }
-const ART = { hub: { spr: 'castle', px: 4.4, foot: 24 }, village: { spr: 'house', px: 4, foot: 18 }, fort: { spr: 'tower', px: 3.7, foot: 22 } };
+const ART = { hub: { spr: 'castle', px: 4.4, foot: 24 }, village: { spr: 'house', px: 4, foot: 18 }, fort: { spr: 'tower', px: 3.7, foot: 22 },
+  barracks: { spr: 'barracks', px: 4, foot: 19 }, watch: { spr: 'watch', px: 3.7, foot: 22 }, market: { spr: 'market', px: 3.8, foot: 18 } };
 const FONT = 'Nunito, system-ui, -apple-system, "Segoe UI", sans-serif';
 
 /* ============ terrain (pre-rendered once per level) ============ */
@@ -709,11 +1050,6 @@ function segDist(p, a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
   const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
-}
-function edgeList(nodes) {
-  const out = [];
-  for (const n of nodes) for (const m of n.adj) if (n.id < m.id) out.push([n, m]);
-  return out;
 }
 /* `m` = extra ground (world units) beyond each side of the map, so touch screens are grass right to the physical edges */
 function buildTerrain(g, m) {
@@ -744,9 +1080,14 @@ function buildTerrain(g, m) {
     x.fillStyle = ['#fff7e0', '#ffd166', '#ef9ab2'][i % 3];
     x.fillRect(rnd() * W | 0, rnd() * H | 0, 2.5, 2.5);
   }
+  // river
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  if (g.river) for (const [wd, col] of [[54, '#c9b27a'], [42, '#4f9fd0'], [26, '#69b6e0']]) {
+    x.strokeStyle = col; x.lineWidth = wd; x.beginPath(); g.river.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.stroke();
+  }
+  const nearRiver = p => g.river && g.river.some(q => dist(p, q) < 38);
   // dirt roads + plazas
-  const edges = edgeList(g.nodes);
-  x.lineCap = 'round';
+  const edges = g.edges.map(e => [e.a, e.b]);
   const road = (wd, col) => { x.strokeStyle = col; x.lineWidth = wd; for (const [a, b] of edges) { x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } };
   const plaza = (pad, col) => { x.fillStyle = col; for (const n of g.nodes) { x.beginPath(); x.ellipse(n.x, n.y + 4, (TYPES[n.type].r + pad) * UI, (TYPES[n.type].r + pad) * UI * 0.62, 0, 0, 6.283); x.fill(); } };
   road(17, '#a98552'); plaza(6, '#a98552');
@@ -759,23 +1100,41 @@ function buildTerrain(g, m) {
       x.fillRect(a.x + (b.x - a.x) * k - (b.y - a.y) / d * o, a.y + (b.y - a.y) * k + (b.x - a.x) / d * o, 2, 2);
     }
   }
+  for (const e of g.edges) {                        // mud, bridges and one-way arrows
+    const { a, b } = e, d = dist(a, b), ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
+    if (e.mud) {
+      x.strokeStyle = '#6e4f2e'; x.lineWidth = 13; x.beginPath(); x.moveTo(a.x + ux * 34, a.y + uy * 34); x.lineTo(b.x - ux * 34, b.y - uy * 34); x.stroke();
+      x.fillStyle = '#4f361d';
+      for (let t = 40; t < d - 38; t += 13) { x.beginPath(); x.ellipse(a.x + ux * t + (rnd() - 0.5) * 7, a.y + uy * t + (rnd() - 0.5) * 7, 3.5, 2.2, 0, 0, 6.283); x.fill(); }
+    }
+    if (e.bridge) for (let t = 12; t < d - 10; t += 7) {
+      const p = { x: a.x + ux * t, y: a.y + uy * t };
+      if (!nearRiver(p)) continue;
+      x.save(); x.translate(p.x, p.y); x.rotate(Math.atan2(uy, ux));
+      x.fillStyle = '#5c3d1e'; x.fillRect(-3.5, -12, 7, 24); x.fillStyle = '#a9743f'; x.fillRect(-2.5, -10, 5, 20); x.restore();
+    }
+    if (e.one) for (const k of [0.38, 0.62]) {
+      x.save(); x.translate(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k); x.rotate(Math.atan2(uy, ux));
+      x.strokeStyle = '#5a4326'; x.lineWidth = 4; x.beginPath(); x.moveTo(-5, -8); x.lineTo(5, 0); x.lineTo(-5, 8); x.stroke(); x.restore();
+    }
+  }
   // scenery, kept clear of buildings and roads, painted back-to-front
   const deco = [];
   for (let i = 0; i < 260 && deco.length < 80; i++) {
     const p = { x: 12 + rnd() * (W - 24), y: 20 + rnd() * (H - 26) };
     if (g.nodes.some(n => dist(n, p) < (TYPES[n.type].r + 38) * UI)) continue;
-    if (edges.some(([a, b]) => segDist(p, a, b) < 20)) continue;
+    if (edges.some(([a, b]) => segDist(p, a, b) < 20) || nearRiver(p)) continue;
     if (deco.some(d => dist(d, p) < 16)) continue;
     const r = rnd();
     p.spr = r < 0.38 ? 'tree' : r < 0.68 ? 'pine' : r < 0.85 ? 'bush' : 'rock';
     deco.push(p);
     if (p.spr !== 'rock' && rnd() < 0.5) {          // trees like company
       const q = { x: p.x + (rnd() - 0.5) * 34, y: p.y + (rnd() - 0.5) * 22, spr: rnd() < 0.5 ? 'tree' : 'pine' };
-      if (!g.nodes.some(n => dist(n, q) < TYPES[n.type].r + 34) && !edges.some(([a, b]) => segDist(q, a, b) < 18)) deco.push(q);
+      if (!nearRiver(q) && !g.nodes.some(n => dist(n, q) < TYPES[n.type].r + 34) && !edges.some(([a, b]) => segDist(q, a, b) < 18)) deco.push(q);
     }
   }
   scatter(4200, p => {
-    if (g.nodes.some(n => dist(n, p) < (TYPES[n.type].r + 38) * UI) || deco.some(d => dist(d, p) < 16)) return;
+    if (nearRiver(p) || g.nodes.some(n => dist(n, p) < (TYPES[n.type].r + 38) * UI) || deco.some(d => dist(d, p) < 16)) return;
     const r = edge();
     p.spr = r < 0.4 ? 'tree' : r < 0.75 ? 'pine' : r < 0.9 ? 'bush' : 'rock';
     deco.push(p);
@@ -799,7 +1158,7 @@ function orient() {
   if (p !== G.portrait) {
     const f = p ? (x, y) => [y, LW - x] : (x, y) => [LW - y, x];
     const mv = o => { [o.x, o.y] = f(o.x, o.y); };
-    G.nodes.forEach(mv); G.rings.forEach(mv);
+    G.nodes.forEach(mv); G.rings.forEach(mv); if (G.river) G.river.forEach(mv); G.shots = [];
     G.parts.forEach(o => { mv(o); [o.vx, o.vy] = p ? [o.vy, -o.vx] : [-o.vy, o.vx]; });
     for (const q of G.squads) { [q.x0, q.y0] = f(q.x0, q.y0); [q.x1, q.y1] = f(q.x1, q.y1); }
     G.portrait = p; [W, H] = p ? [LH, LW] : [LW, LH]; G.terrain = null;
@@ -871,10 +1230,11 @@ function draw() {
 
   // roads: tinted in the owner's colour when both ends share an owner; highlighted around the selection
   ctx.lineCap = 'round';
-  for (const [n, m] of edgeList(G.nodes)) {
+  const seen = G.seen = vision(), hid = n => seen && !seen.has(n);
+  for (const { a: n, b: m } of G.edges) {
     const hot = sel.includes(n) || sel.includes(m);
     if (hot) { ctx.strokeStyle = '#ffffff70'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke(); }
-    if (n.owner && n.owner === m.owner) {
+    if (n.owner && n.owner === m.owner && !(hid(n) || hid(m))) {
       ctx.strokeStyle = COL[n.owner] + 'b0'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]);
       ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -913,27 +1273,33 @@ function draw() {
   }
   const dragAmt = dragging ? pFrom.reduce((a, f) => a + (f.troops >= 1 ? Math.max(1, Math.floor(f.troops * frac)) : 0), 0) : 0;
 
+  if (inspect && inspect.type === 'watch' && !hid(inspect) || sel.some(n => n.type === 'watch')) for (const n of MOBILE ? [inspect] : sel.filter(n => n.type === 'watch')) {
+    ctx.strokeStyle = '#ffffffa0'; ctx.lineWidth = 2; ctx.setLineDash([5, 7]); ctx.beginPath(); ctx.arc(n.x, n.y, WATCH_RANGE, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+  }
   // buildings, back to front
   const order = [...G.nodes].sort((a, b) => a.y - b.y);
   for (const n of order) {
     const T = TYPES[n.type], A = ART[n.type], r = T.r, base = n.y + A.foot;
-    if (n.siege) { const p = 0.5 + 0.5 * Math.sin(G.time * 12); ctx.globalAlpha = 0.45 + 0.5 * p; ring(n, 8, COL[n.siege.owner], 4); ctx.globalAlpha = 1; }
+    if (n.siege && !hid(n)) { const p = 0.5 + 0.5 * Math.sin(G.time * 12); ctx.globalAlpha = 0.45 + 0.5 * p; ring(n, 8, COL[n.siege.owner], 4); ctx.globalAlpha = 1; }
     if (hover === n && dragging && n !== drag.node) ring(n, 14, '#ffffff', 3);
     ctx.save(); ctx.translate(n.x, n.y); ctx.scale(UI, UI); ctx.translate(-n.x, -n.y);
     ctx.fillStyle = 'rgba(20,40,10,.28)'; ctx.beginPath(); ctx.ellipse(n.x, base - 2, r * 1.05, r * 0.3, 0, 0, 6.283); ctx.fill();
-    blit(ctx, A.spr, n.owner, n.x, base, A.px);
-    if (n.flash > 0) { ctx.globalAlpha = Math.min(1, n.flash * 2) * 0.8; blit(ctx, A.spr, n.owner, n.x, base, A.px, false, true); ctx.globalAlpha = 1; }
+    if (hid(n)) ctx.globalAlpha = 0.5;
+    blit(ctx, A.spr, hid(n) ? 0 : n.owner, n.x, base, A.px);
+    ctx.globalAlpha = 1;
+    if (n.flash > 0 && !hid(n)) { ctx.globalAlpha = Math.min(1, n.flash * 2) * 0.8; blit(ctx, A.spr, n.owner, n.x, base, A.px, false, true); ctx.globalAlpha = 1; }
     ctx.restore();
   }
   // badges on top so they never hide behind a neighbour
   for (const n of order) {
     const A = ART[n.type], base = n.y + A.foot, top = base - sprite(A.spr).height * A.px;
     ctx.save(); ctx.translate(n.x, n.y); ctx.scale(UI, UI); ctx.translate(-n.x, -n.y);
+    if (hid(n)) { badge('?', n.x, base + 9, '#4c4956'); ctx.restore(); continue; }
     const bw = badge(String(n.troops), n.x, base + 9, n.owner ? TEAM[n.owner][1] : '#6f6b77');
     if (mult(n) > 1) {
       blit(ctx, 'shield', 0, n.x - bw / 2 - 9, base + 16, 2.3);
       ctx.font = `900 10px ${FONT}`; ctx.fillStyle = '#fff'; ctx.strokeStyle = OUTLINE; ctx.lineWidth = 3; ctx.textAlign = 'center';
-      const lbl = '×' + mult(n); ctx.strokeText(lbl, n.x - bw / 2 - 9, base + 25); ctx.fillText(lbl, n.x - bw / 2 - 9, base + 25);
+      const lbl = '×' + fmt(mult(n)); ctx.strokeText(lbl, n.x - bw / 2 - 9, base + 25); ctx.fillText(lbl, n.x - bw / 2 - 9, base + 25);
     }
     for (let i = 0; i < n.lvl; i++) blit(ctx, 'pip', 0, n.x - (n.lvl - 1) * 5 + i * 10, base + 32, 2);
     if (n.siege) {
@@ -956,7 +1322,12 @@ function draw() {
   }
 
   // marching squads
+  for (const t of G.shots) {
+    ctx.strokeStyle = OUTLINE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
+    ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 2.5; ctx.stroke();
+  }
   for (const q of G.squads) {
+    if (!squadSeen(q)) continue;
     const e = q.t, x = q.x0 + (q.x1 - q.x0) * e, y = q.y0 + (q.y1 - q.y0) * e;
     const ang = Math.atan2(q.y1 - q.y0, q.x1 - q.x0), flip = Math.cos(ang) < 0;
     const men = Math.min(5, 1 + Math.floor(Math.sqrt(q.n) / 1.4));
@@ -1010,7 +1381,7 @@ function nodeAt(p) {
 function sendFromSel(froms, to) {
   let any = false;
   for (const f of froms) if (f.owner === 1 && f !== to) any = sendAmount(f, to, Math.max(1, Math.floor(f.troops * frac))) || any;
-  if (!any) G.note = { t: 1.6, text: 'No route — you need a chain of your own nodes leading there' };
+  if (!any) { G.note = { t: 1.6, text: 'No route — you need a chain of your own nodes leading there' }; sfx('deny'); }
   return any;
 }
 /* gold "▲ cost" buttons floating above each selected building that can still be upgraded */
@@ -1028,7 +1399,7 @@ cv.addEventListener('pointerdown', e => {
   const p = toWorld(e), n = nodeAt(p);
   mouse = p;
   const btn = upButtons().find(b => b.hot);
-  if (btn) { if (!upgrade(btn.n)) G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; drag = null; return; }
+  if (btn) { if (!upgrade(btn.n)) { G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; sfx('deny'); } drag = null; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   drag = { node: n, sx: p.x, sy: p.y, moved: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
 });
@@ -1079,7 +1450,7 @@ document.querySelectorAll('.spd').forEach(b => b.onclick = () => { speed = +b.da
 function setDiff(k, restart) {
   diffKey = k; save('dom_diff', k);
   document.querySelectorAll('.dif').forEach(b => b.classList.toggle('on', b.dataset.d === k));
-  if (restart && G) startLevel(G.li);
+  if (restart && G && $('menu').style.display !== 'block') startLevel(G.li);
 }
 diffKey = load('dom_diff', 'normal'); if (!DIFFS[diffKey]) diffKey = 'normal';
 setDiff(diffKey, false);
@@ -1092,9 +1463,21 @@ $('bRestart').onclick = () => { $('settings').classList.remove('open'); if (G) s
 $('bMenu').onclick = showMenu;
 $('bSet').onclick = e => { e.stopPropagation(); $('settings').classList.toggle('open'); };
 $('settings').onclick = e => e.stopPropagation();
-document.addEventListener('pointerdown', e => { if (!$('settings').contains(e.target) && e.target !== $('bSet')) $('settings').classList.remove('open'); });
+document.addEventListener('pointerdown', e => { if (!$('settings').contains(e.target) && e.target !== $('bSet') && e.target !== $('bSetMenu')) $('settings').classList.remove('open'); });
 $('bHow').onclick = () => { $('how').hidden = !$('how').hidden; };
 $('bContinue').onclick = hideMenu;
+$('bShop').onclick = () => setShop(true);
+$('bShopBack').onclick = () => setShop(false);
+$('bRefund').onclick = refundShop;
+function setToggle(key, on) {
+  if (key === 'sound') { soundOn = on; wakeAudio(); } else vibeOn = on;
+  save('dom_' + key, on ? '1' : '0');
+  document.querySelectorAll(`[data-t="${key}"]`).forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === on));
+}
+setToggle('sound', soundOn); setToggle('vibe', vibeOn);
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { setToggle(b.dataset.t, b.dataset.v === '1'); sfx('upgrade'); });
+if (!navigator.vibrate) $('vibeNote').textContent = 'This device or browser does not support vibration (iPhones don’t).';
+$('bSetMenu').onclick = e => { e.stopPropagation(); $('settings').classList.toggle('open'); };
 function selectAll() { if (G) { sel = G.nodes.filter(n => n.owner === 1); updateHud(); } }
 function doUpgrade() { sel.forEach(n => n.owner === 1 && upgrade(n)); }
 window.addEventListener('keydown', e => {
@@ -1114,13 +1497,14 @@ function updateHud() {
   let mine = 0, foe = 0, nodes = 0;
   for (const n of G.nodes) { if (n.owner === 1) { mine += n.troops; nodes++; } else if (n.owner > 1) foe += n.troops; }
   for (const s of G.squads) { if (s.owner === 1) mine += s.n; else foe += s.n; }
-  $('sMine').textContent = mine; $('sEnemy').textContent = foe; $('sNodes').textContent = `${nodes}/${G.nodes.length}`;
+  $('sMine').textContent = mine; $('sEnemy').textContent = G.L.fog && !G.over ? '?' : foe; $('sNodes').textContent = `${nodes}/${G.nodes.length}`;
   sel = sel.filter(n => n.owner === 1);
   if (inspect) updateDrawer();
 }
 
 /* ============ building drawer (touch) ============ */
-const KIND = { hub: 'Castle', village: 'House', fort: 'Tower' };
+const KIND = { hub: 'Castle', village: 'House', fort: 'Tower', barracks: 'Barracks', watch: 'Watchtower', market: 'Market' };
+const ABOUT = { barracks: 'Troops marching out move 70% faster.', watch: 'Shoots enemy troops marching nearby. Upgrades fire faster.', market: 'Connected buildings you own produce +25% (more per level).' };
 function inspectNode(n) {
   inspect = n;
   $('drawer').classList.toggle('open', !!n);
@@ -1130,18 +1514,19 @@ function updateDrawer(fresh) {
   const n = inspect;
   if (!n || !G || !G.nodes.includes(n)) { if (n) inspectNode(null); return; }
   const A = ART[n.type], own = n.owner === 1;
-  if (fresh || $('dArt').dataset.k !== A.spr + n.owner) {            // redraw the sprite only when it changes
-    const img = sprite(A.spr, n.owner), c = $('dArt'), px = Math.floor(60 / Math.max(img.width, img.height));
+  const hidden = G.seen && !G.seen.has(n), who = hidden ? 0 : n.owner;
+  if (fresh || $('dArt').dataset.k !== A.spr + who) {            // redraw the sprite only when it changes
+    const img = sprite(A.spr, who), c = $('dArt'), px = Math.floor(60 / Math.max(img.width, img.height));
     c.width = img.width; c.height = img.height; c.style.width = img.width * px + 'px'; c.style.height = img.height * px + 'px';
     const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
-    c.dataset.k = A.spr + n.owner;
+    c.dataset.k = A.spr + who;
   }
   $('dName').textContent = KIND[n.type] + (n.lvl ? ` · Lv ${n.lvl}` : '');
   const tag = $('dTag');
-  tag.textContent = own ? 'Yours' : n.owner ? 'Enemy' : 'Neutral'; tag.style.background = n.owner ? TEAM[n.owner][1] : '#77737f';
-  $('dTroops').textContent = n.troops;
-  $('dRate').textContent = n.owner ? '+' + (rate(n) * (n.owner > 1 ? D().prod : 1)).toFixed(1) : '—';
-  $('dDef').textContent = '×' + mult(n);
+  tag.textContent = hidden ? 'Unseen' : own ? 'Yours' : who ? PERS[G.ai[who].p].label : 'Neutral'; tag.style.background = who ? TEAM[who][1] : '#77737f';
+  $('dTroops').textContent = hidden ? '?' : n.troops;
+  $('dRate').textContent = who ? '+' + output(n).toFixed(1) : '—';
+  $('dDef').textContent = hidden ? '?' : '×' + fmt(mult(n));
   const canUp = own && G.L.canUpgrade;
   $('dUp').style.display = canUp ? '' : 'none';
   if (canUp) {
@@ -1150,9 +1535,12 @@ function updateDrawer(fresh) {
     if (n.lvl >= MAXLVL) { b.disabled = true; b.textContent = 'Max level'; }
     else { b.disabled = n.troops < c + 1; b.textContent = b.disabled ? `Upgrade · needs ${c + 1} troops` : `Upgrade ▲ ${c}`; }
   }
-  $('dNote').innerHTML = n.siege ? `<b>⚔ Under attack by ${n.siege.n}!</b>`
-    : own ? (canUp && n.lvl < MAXLVL ? 'Each level: +50% troops per second and +50% defense.' : 'Drag from here to send troops.')
-    : `Drag troops here to attack. You need more than ${Math.ceil(n.troops * mult(n))} to take it${n.owner ? ', plus some luck' : ''}.`;
+  const about = ABOUT[n.type] ? ABOUT[n.type] + ' ' : '';
+  $('dNote').innerHTML = hidden ? about + 'Capture a building next to it to see inside.'
+    : n.siege ? `<b>⚔ Under attack by ${n.siege.n}!</b>`
+    : own ? about || (canUp && n.lvl < MAXLVL ? 'Each level: +50% troops per second and +50% defense.' : 'Drag from here to send troops.')
+    : who ? `${about}${NAME[who]} is a ${PERS[G.ai[who].p].label}: ${PERS[G.ai[who].p].desc.toLowerCase()} You need more than ${Math.ceil(n.troops * mult(n))} to take this.`
+    : `${about}Drag troops here to attack. You need more than ${Math.ceil(n.troops * mult(n))} to take it.`;
 }
 $('dClose').onclick = () => inspectNode(null);
 $('dUpBtn').onclick = () => { if (inspect && upgrade(inspect)) updateDrawer(); };
