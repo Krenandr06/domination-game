@@ -202,7 +202,7 @@
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Supply lines</b> (from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
       <li class="m-only"><b>Supply lines</b> (from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
-      <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck.</li>
+      <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
     </ul></div>
@@ -287,6 +287,7 @@ const PERS = {
   expander: { owner: 4, label: 'Expander', desc: 'Grabs neutral buildings first, then overwhelms.', interval: 0.9, margin: 0, rash: 0, invest: 0.8, funnel: 1, keep: 0.85 },
   hunter:   { owner: 5, label: 'Hunter',   desc: 'Goes after you, especially where you are weak or already fighting.', interval: 0.95, margin: -0.05, rash: 0.05, invest: 0.8, funnel: 1.15, keep: 0.85 },
 };
+const SIEGE_PROD = 0.5;                  // production multiplier while a building is under attack
 const MAXLVL = 3;                        // each upgrade level: +50% production and +0.5 defense
 const SUPPLY_COST = 5;                   // one-off price of a building's supply line, which lets it forward troops forever
 const FORWARD_MIN = 5, FORWARD_GAP = 1;  // a forwarding building marches out once it holds this many, at most this often (s)
@@ -357,7 +358,7 @@ function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Ma
 const mult = n => 1 + TYPES[n.type].base + 0.5 * n.lvl + (n.owner === 1 ? G.mod.def : 0);
 const rate = n => TYPES[n.type].rate * (1 + 0.5 * n.lvl);
 const marketBoost = n => 1 + Math.min(MARKET_CAP, n.nb.reduce((a, m) => a + (m.type === 'market' && m.owner === n.owner ? MARKET_BOOST + 0.1 * m.lvl : 0), 0));
-const output = n => rate(n) * marketBoost(n) * (n.owner > 1 ? D().prod : G.mod.prod);   // troops per second
+const output = n => rate(n) * marketBoost(n) * (n.owner > 1 ? D().prod : G.mod.prod) * (n.siege ? SIEGE_PROD : 1);   // troops per second
 const upCost = n => Math.round((10 + 8 * n.lvl) * (n.owner === 1 ? G.mod.cost : 1));
 const supplyCost = n => n.supply ? 0 : Math.round(SUPPLY_COST * G.mod.cost);
 const fmt = v => +v.toFixed(2);
