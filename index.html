@@ -134,6 +134,9 @@
   #drawer .pips i.on{background:var(--gold)}
   #drawer .up button{flex:1;min-height:46px;font-size:16px;background:var(--gold);border-color:#c98a12;color:#2f2933}
   #drawer .up button:disabled{background:var(--panel2);border-color:var(--line);color:var(--dim);opacity:1}
+  #drawer .fw{display:flex;align-items:center;gap:10px;margin-top:10px;background:#d5f6fb;border:2px solid #12849c;border-radius:12px;padding:6px 8px 6px 12px}
+  #drawer .fw span{flex:1}
+  #drawer .fw button{min-width:76px;min-height:40px}
   #drawer .note{color:var(--dim);font-size:13px;margin-top:8px}
   #drawer .note b{color:var(--red)}
   @media (display-mode:standalone),(display-mode:fullscreen){   /* installed app: iOS can report 100% / dvh short of the real screen */
@@ -197,6 +200,8 @@
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
+      <li class="d-only"><b>Supply lines</b> (from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
+      <li class="m-only"><b>Supply lines</b> (from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
@@ -224,6 +229,7 @@
     <button id="dClose" class="x">✕</button>
   </div>
   <div class="up" id="dUp"><span class="pips" id="dPips"></span><button id="dUpBtn">Upgrade</button></div>
+  <div class="fw" id="dFw" hidden><span>⇉ Forwarding to <b id="dFwTo"></b></span><button id="dFwStop">Stop</button></div>
   <div class="note" id="dNote"></div>
 </div>
 <div id="overlay"><div class="card" id="card"></div></div>
@@ -282,6 +288,9 @@ const PERS = {
   hunter:   { owner: 5, label: 'Hunter',   desc: 'Goes after you, especially where you are weak or already fighting.', interval: 0.95, margin: -0.05, rash: 0.05, invest: 0.8, funnel: 1.15, keep: 0.85 },
 };
 const MAXLVL = 3;                        // each upgrade level: +50% production and +0.5 defense
+const SUPPLY_COST = 5;                   // one-off price of a building's supply line, which lets it forward troops forever
+const FORWARD_MIN = 5, FORWARD_GAP = 1;  // a forwarding building marches out once it holds this many, at most this often (s)
+const FORWARD_COL = '#35e8ff';
 const SPEED = 120;                       // troop travel speed (px/s)
 const ROUND = 0.18;                      // seconds per combat round
 const HIT = 0.9;                         // chance a troop lands its kill each round (so ~1:1, with swingy luck)
@@ -350,6 +359,7 @@ const rate = n => TYPES[n.type].rate * (1 + 0.5 * n.lvl);
 const marketBoost = n => 1 + Math.min(MARKET_CAP, n.nb.reduce((a, m) => a + (m.type === 'market' && m.owner === n.owner ? MARKET_BOOST + 0.1 * m.lvl : 0), 0));
 const output = n => rate(n) * marketBoost(n) * (n.owner > 1 ? D().prod : G.mod.prod);   // troops per second
 const upCost = n => Math.round((10 + 8 * n.lvl) * (n.owner === 1 ? G.mod.cost : 1));
+const supplyCost = n => n.supply ? 0 : Math.round(SUPPLY_COST * G.mod.cost);
 const fmt = v => +v.toFixed(2);
 function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function load(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
@@ -357,6 +367,7 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v === null
 /* ============ state ============ */
 let G = null, speed = 1, paused = false, frac = 0.5;
 let sel = [], drag = null, hover = null, mouse = { x: 0, y: 0 };
+let spaceHeld = false, spaceUsed = false; // desktop: Space pauses when tapped, and turns a drag into forwarding when held
 let inspect = null, camY = 0;            // touch: building shown in the bottom drawer, and how far the map is slid up to keep it in view
 let unlocked = parseInt(load('dom_unlocked', '0'), 10) || 0;
 
@@ -465,7 +476,7 @@ function sfx(name) {
 
 /* ============ level generation ============ */
 function makeNode(type, x, y, owner, troops) {
-  return { type, x, y, owner, troops, lvl: 0, dmg: 0, acc: 0, siege: null, bt: 0, flash: 0, cd: 0, id: 0 };
+  return { type, x, y, owner, troops, lvl: 0, dmg: 0, acc: 0, siege: null, bt: 0, flash: 0, cd: 0, id: 0, supply: false, funnel: null, ft: 0 };
 }
 const riverX = y => LW / 2 + Math.sin(y / 95) * 28;     // river course, in landscape coordinates
 function genLevel(li) {
@@ -590,7 +601,7 @@ function startLevel(li) {
   G.portrait = false;
   G.perk = career.perk;
   applyBoons(G);
-  sel = []; drag = null; setPaused(false); inspectNode(null);
+  sel = []; drag = null; spaceHeld = false; setPaused(false); inspectNode(null);
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
   $('lvlName').textContent = MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`;
   const tip = (MOBILE && G.L.tipM) || G.L.tip;
@@ -627,7 +638,7 @@ function legTime(a, b, owner) {
   const k = (a.way.get(b).mud ? MUD_SPEED : 1) * (a.type === 'barracks' && a.owner === owner ? BARRACKS_SPEED : 1) * (owner === 1 ? G.mod.speed : 1);
   return Math.max(0.3, dist(a, b) / (SPEED * k));
 }
-function sendAmount(from, to, amt) {
+function sendAmount(from, to, amt, quiet) {
   amt = Math.min(Math.floor(amt), from.troops);
   if (amt < 1) return false;
   const path = findPath(from, to);
@@ -636,7 +647,7 @@ function sendAmount(from, to, amt) {
   if (from.troops === 0) from.dmg = 0;
   const first = path[0];
   G.squads.push({ owner: from.owner, n: amt, x0: from.x, y0: from.y, x1: first.x, y1: first.y, t: 0, dur: legTime(from, first, from.owner), from, target: first, route: path, i: 0 });
-  if (from.owner === 1) sfx('send');
+  if (from.owner === 1 && !quiet) sfx('send');
   return true;
 }
 function upgrade(n) {
@@ -647,6 +658,43 @@ function upgrade(n) {
   G.rings.push({ x: n.x, y: n.y, r: TYPES[n.type].r, life: 0.5, max: 0.5, color: '#ffd166' });
   if (n.owner === 1) sfx('upgrade');
   return true;
+}
+
+/* ---- supply lines: a building keeps forwarding its troops to one target until told to stop ---- */
+function setFunnel(from, to) {
+  const c = supplyCost(from);
+  if (!G.L.canUpgrade || from === to || (c && from.troops < c + 1)) return false;
+  from.troops -= c; if (c) from.dmg = 0;
+  from.supply = true;                       // paid once; stays with the building like other upgrades
+  // never let troops march in circles: cut whichever link downstream leads back here
+  for (let n = to, seen = new Set(); n && !seen.has(n); n = n.funnel) { seen.add(n); if (n.funnel === from) { n.funnel = null; break; } }
+  from.funnel = to; from.ft = FORWARD_GAP; from.flash = 0.4;
+  G.rings.push({ x: from.x, y: from.y, r: TYPES[from.type].r, life: 0.5, max: 0.5, color: FORWARD_COL });
+  return true;
+}
+/* sources that a forwarding drop onto `to` applies to; if they all forward there already, the drop turns them off */
+const funnelSources = (froms, to) => froms.filter(f => f.owner === 1 && f !== to);
+const stopsFunnel = (froms, to) => { const fs = funnelSources(froms, to); return fs.length > 0 && fs.every(f => f.funnel === to); };
+function funnelFromSel(froms, to) {
+  const say = (text, color) => G.note = { t: 1.8, text, color };
+  const fs = funnelSources(froms, to);
+  if (!fs.length) return;
+  if (stopsFunnel(froms, to)) { fs.forEach(f => f.funnel = null); say('Forwarding stopped', '#3a2e24'); sfx('send'); return; }
+  if (!G.L.canUpgrade) { say('Supply lines unlock with upgrades on level 2'); sfx('deny'); return; }
+  let made = 0, poor = null;
+  for (const f of fs) {
+    if (f.funnel === to || !findPath(f, to)) continue;
+    if (setFunnel(f, to)) made++; else poor = f;
+  }
+  if (made) { say('Forwarding set', '#12677a'); sfx('upgrade'); return; }
+  say(poor ? `Needs ${supplyCost(poor) + 1} troops to set up a supply line` : 'No route — you need a chain of your own nodes leading there');
+  sfx('deny');
+}
+function forward(n, dt) {
+  n.ft += dt;
+  if (n.siege || n.ft < FORWARD_GAP || n.troops < FORWARD_MIN) return;    // hold the garrison while under attack
+  n.ft = 0;                                                               // with no route, it simply tries again later
+  sendAmount(n, n.funnel, n.troops, true);
 }
 
 /* ============ simulation ============ */
@@ -666,6 +714,7 @@ function capture(nd) {
   else if (nd.siege.owner === 1) sfx('capture');
   nd.owner = nd.siege.owner; nd.troops = nd.siege.n; nd.siege = null;
   nd.dmg = 0; nd.acc = 0; nd.flash = 0.6;      // upgrades stay with the building
+  nd.funnel = null;                            // ...but its new owner chooses where it forwards
   G.rings.push({ x: nd.x, y: nd.y, r: TYPES[nd.type].r, life: 0.8, max: 0.8, color: COL[nd.owner] });
   sel = sel.filter(n => n.owner === 1);
 }
@@ -734,6 +783,7 @@ function update(dt) {
       if (nd.type === 'watch') shoot(nd, dt);
       if (nd.troops < T.cap) { nd.acc += output(nd) * dt; while (nd.acc >= 1) { nd.acc -= 1; nd.troops++; } }
     }
+    if (nd.funnel) forward(nd, dt);
     if (nd.siege) { nd.bt += dt; while (nd.siege && nd.bt >= ROUND) { nd.bt -= ROUND; combatRound(nd); } }
     else nd.bt = 0;
   }
@@ -1225,6 +1275,25 @@ function banner(text, x, y, size, color) {
   ctx.fillStyle = color || '#3a2e24';
   lines.forEach((l, i) => ctx.fillText(l, x, y + 1 - (lines.length - 1) * lh / 2 + i * lh));
 }
+/* a standing supply line: chevrons marching along the route towards the target */
+function drawFunnel(n) {
+  const path = findPath(n, n.funnel), pts = [n, ...(path || [n.funnel])];
+  const line = (wd, col) => { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); };
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (!path) { ctx.globalAlpha = 0.45; ctx.setLineDash([4, 10]); }       // cut off: waiting for a route
+  line(7, OUTLINE + '80'); line(3, FORWARD_COL);
+  ctx.setLineDash([]);
+  if (path) for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], d = dist(a, b), ang = Math.atan2(b.y - a.y, b.x - a.x);
+    for (let t = (G.time * 34) % 30; t < d; t += 30) {
+      ctx.save(); ctx.translate(a.x + (b.x - a.x) * t / d, a.y + (b.y - a.y) * t / d); ctx.rotate(ang); ctx.scale(UI, UI);
+      ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(3, 0); ctx.lineTo(-4, 6);
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = FORWARD_COL; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
 function draw() {
   const { s, ox, oy, dpr } = view;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1265,22 +1334,24 @@ function draw() {
     const p = 0.6 + 0.4 * Math.sin(G.time * 6);
     ring(n, 12, OUTLINE + '80', 6); ring(n, 12, `rgba(255,255,255,${p})`, 3.5);
   }
+  for (const n of G.nodes) if (n.owner === 1 && n.funnel) drawFunnel(n);
   // path preview for the node under the cursor (hover with a selection, or while dragging)
   const dragging = drag && drag.moved && drag.node && drag.node.owner === 1;
+  const fwd = dragging && forwarding(), dragCol = fwd ? FORWARD_COL : '#ffd166';
   const pFrom = dragging ? (sel.includes(drag.node) ? sel : [drag.node]) : sel;
   if (hover && pFrom.length) {
     ctx.lineJoin = 'round';
     for (const f of pFrom) {
       const path = f.owner === 1 ? findPath(f, hover) : null;
       if (!path) continue;
-      for (const [wd, col] of [[9, OUTLINE + '70'], [5, '#ffd166']]) {
+      for (const [wd, col] of [[9, OUTLINE + '70'], [5, dragCol]]) {
         ctx.strokeStyle = col; ctx.lineWidth = wd;
         ctx.beginPath(); ctx.moveTo(f.x, f.y); for (const p of path) ctx.lineTo(p.x, p.y); ctx.stroke();
       }
     }
   }
   if (dragging) {
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]);
+    ctx.strokeStyle = fwd ? FORWARD_COL : '#ffffff'; ctx.lineWidth = fwd ? 5 : 3; ctx.setLineDash([8, 7]);
     for (const f of pFrom) { ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); }
     ctx.setLineDash([]);
   }
@@ -1294,7 +1365,7 @@ function draw() {
   for (const n of order) {
     const T = TYPES[n.type], A = ART[n.type], r = T.r, base = n.y + A.foot;
     if (n.siege && !hid(n)) { const p = 0.5 + 0.5 * Math.sin(G.time * 12); ctx.globalAlpha = 0.45 + 0.5 * p; ring(n, 8, COL[n.siege.owner], 4); ctx.globalAlpha = 1; }
-    if (hover === n && dragging && n !== drag.node) ring(n, 14, '#ffffff', 3);
+    if (hover === n && dragging && n !== drag.node) ring(n, 14, fwd ? FORWARD_COL : '#ffffff', fwd ? 4.5 : 3);
     ctx.save(); ctx.translate(n.x, n.y); ctx.scale(UI, UI); ctx.translate(-n.x, -n.y);
     ctx.fillStyle = 'rgba(20,40,10,.28)'; ctx.beginPath(); ctx.ellipse(n.x, base - 2, r * 1.05, r * 0.3, 0, 0, 6.283); ctx.fill();
     if (hid(n)) ctx.globalAlpha = 0.5;
@@ -1362,7 +1433,12 @@ function draw() {
   // how many troops a drag will send, floating above the finger/cursor
   if (dragging) {
     ctx.save(); ctx.translate(mouse.x, mouse.y); ctx.scale(UI, UI); ctx.translate(-mouse.x, -mouse.y);
-    badge(`→ ${dragAmt}`, mouse.x, mouse.y - (MOBILE ? 46 : 22), TEAM[1][1], 14);
+    let label = `→ ${dragAmt}`;
+    if (fwd) {
+      const cost = hover ? funnelSources(pFrom, hover).reduce((a, f) => a + (f.funnel === hover ? 0 : supplyCost(f)), 0) : 0;
+      label = !G.L.canUpgrade ? 'Forwarding locked' : hover && stopsFunnel(pFrom, hover) ? '✕ Stop forwarding' : `⇉ Forward${cost ? ` · ▲ ${cost}` : ''}`;
+    }
+    badge(label, mouse.x, mouse.y - (MOBILE ? 46 : 22), fwd ? '#12849c' : TEAM[1][1], 14);
     ctx.restore();
   }
   // rings & particles
@@ -1397,6 +1473,7 @@ function sendFromSel(froms, to) {
   if (!any) { G.note = { t: 1.6, text: 'No route — you need a chain of your own nodes leading there' }; sfx('deny'); }
   return any;
 }
+const forwarding = () => !!drag && (drag.forward || spaceHeld);
 /* gold "▲ cost" buttons floating above each selected building that can still be upgraded */
 function upButtons() {
   if (!G || !G.L.canUpgrade || MOBILE) return [];   // touch upgrades live in the drawer
@@ -1408,32 +1485,41 @@ function upButtons() {
   });
 }
 cv.addEventListener('pointerdown', e => {
-  if (!G || G.over) return;
+  if (!G || G.over || (drag && !e.isPrimary)) return;         // extra fingers never replace the drag in progress
   const p = toWorld(e), n = nodeAt(p);
   mouse = p;
   const btn = upButtons().find(b => b.hot);
   if (btn) { if (!upgrade(btn.n)) { G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; sfx('deny'); } drag = null; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
-  drag = { node: n, sx: p.x, sy: p.y, moved: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
+  drag = { id: e.pointerId, node: n, sx: p.x, sy: p.y, moved: false, forward: false, shift: e.shiftKey || e.metaKey || e.ctrlKey };
+  if (spaceHeld) spaceUsed = true;
 });
+/* touch: a second finger, anywhere on screen, flips the drag between sending once and forwarding */
+document.addEventListener('pointerdown', e => {
+  if (!drag || e.pointerType !== 'touch' || e.isPrimary || e.pointerId === drag.id || !drag.node || drag.node.owner !== 1) return;
+  e.preventDefault();
+  drag.forward = !drag.forward; sfx('upgrade');
+}, true);
+cv.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) { drag = null; hover = null; } });
 cv.addEventListener('pointermove', e => {
+  if (drag && e.pointerId !== drag.id) return;
   const p = toWorld(e); mouse = p; hover = nodeAt(p);
   cv.style.cursor = (hover && (hover.owner === 1 || sel.length)) || upButtons().some(b => b.hot) ? 'pointer' : 'default';
   if (drag && !drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) > 12) drag.moved = true;
 });
 cv.addEventListener('pointerup', e => {
-  if (!G || !drag) return;
-  const p = toWorld(e), n = nodeAt(p), d = drag; drag = null;
+  if (!G || !drag || e.pointerId !== drag.id) return;
+  const p = toWorld(e), n = nodeAt(p), d = drag, fwd = forwarding(); drag = null;
   if (MOBILE) { hover = null; mouse = { x: -999, y: -999 }; }   // no lingering hover state after a touch
   if (G.over) return;
   if (MOBILE) {                     // touch has just two gestures: drag one building onto a target to send troops,
     if (d.moved) {                  // and tap any building to open its info drawer
-      if (d.node && d.node.owner === 1 && n && n !== d.node) sendFromSel([d.node], n);
+      if (d.node && d.node.owner === 1 && n && n !== d.node) (fwd ? funnelFromSel : sendFromSel)([d.node], n);
     } else inspectNode(n && n !== inspect ? n : null);
     updateHud(); return;
   }
   if (d.moved) {                                            // drag-to-send (never treated as a click)
-    if (d.node && d.node.owner === 1 && n && n !== d.node) sendFromSel(sel.includes(d.node) ? sel : [d.node], n);
+    if (d.node && d.node.owner === 1 && n && n !== d.node) (fwd ? funnelFromSel : sendFromSel)(sel.includes(d.node) ? sel : [d.node], n);
     return;
   }
   if (!n) { if (!d.shift) sel = []; updateHud(); return; }
@@ -1518,12 +1604,20 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if ($('menu').style.display === 'block') { if (k === 'escape' && G && !G.over) hideMenu(); return; }
   if ($('overlay').style.display === 'flex') return;
-  if (k === ' ') { e.preventDefault(); togglePause(); }
+  if (k === ' ') { e.preventDefault(); if (!e.repeat) { spaceHeld = true; spaceUsed = !!drag; } }
   else if (k === 'a') selectAll();
   else if (k === 'u' || k === 'b') doUpgrade();
+  else if (k === 'x') sel.forEach(n => n.funnel = null);
   else if (k === 'escape') { sel = []; $('settings').classList.remove('open'); }
   else if ('1234'.includes(k) && k.length === 1) { setFrac([0.25, 0.5, 0.75, 1][+k - 1]); if (G) G.note = { t: 1.2, text: `Sending ${Math.round(frac * 100)}%`, color: '#3a2e24' }; }
 });
+
+window.addEventListener('keyup', e => {     // pause on release, unless Space was used for a drag
+  if (e.key !== ' ' || !spaceHeld) return;
+  e.preventDefault(); spaceHeld = false;
+  if (!spaceUsed && !modal()) togglePause();
+});
+window.addEventListener('blur', () => spaceHeld = false);
 
 /* Android: some installed apps leave a blank strip beside the camera cutout even in "fullscreen" display mode.
    Asking for real fullscreen draws into it (with viewport-fit=cover). Browsers only allow that from a tap, and
@@ -1578,6 +1672,8 @@ function updateDrawer(fresh) {
     if (n.lvl >= MAXLVL) { b.disabled = true; b.textContent = 'Max level'; }
     else { b.disabled = n.troops < c + 1; b.textContent = b.disabled ? `Upgrade · needs ${c + 1} troops` : `Upgrade ▲ ${c}`; }
   }
+  $('dFw').hidden = !(own && n.funnel);
+  if (own && n.funnel) $('dFwTo').textContent = `${n.funnel.owner === 1 ? 'your' : NAME[n.funnel.owner]} ${KIND[n.funnel.type]}`;
   const about = ABOUT[n.type] ? ABOUT[n.type] + ' ' : '';
   $('dNote').innerHTML = hidden ? about + 'Capture a building next to it to see inside.'
     : n.siege ? `<b>⚔ Under attack by ${n.siege.n}!</b>`
@@ -1586,6 +1682,7 @@ function updateDrawer(fresh) {
     : `${about}Drag troops here to attack. You need more than ${Math.ceil(n.troops * mult(n))} to take it.`;
 }
 $('dClose').onclick = () => inspectNode(null);
+$('dFwStop').onclick = () => { if (inspect) { inspect.funnel = null; updateDrawer(); } };
 $('dUpBtn').onclick = () => { if (inspect && upgrade(inspect)) updateDrawer(); };
 /* slide the map up when the drawer would cover the building being inspected */
 function updateCam(dt) {
