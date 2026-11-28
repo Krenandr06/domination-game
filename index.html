@@ -197,13 +197,13 @@
     <div id="how" hidden><ul>
       <li class="d-only"><b>Click</b> one of your buildings (blue roofs), then click a target to send troops, or <b>drag</b> from one to the other.</li>
       <li class="m-only"><b>Drag</b> from one of your buildings (blue roofs) to any target to send troops. The amount is set in ⚙ settings.</li>
-      <li class="d-only"><b>Double-click</b> anywhere, keep the button held on the second click and drag to a target to send troops from <b>all</b> your buildings at once.</li>
-      <li class="m-only"><b>Double-tap</b> anywhere, keep your finger down on the second tap and drag to a target to send troops from <b>all</b> your buildings at once.</li>
+      <li class="d-only"><b>Rally Cry</b> (buy it in the shop): <b>double-click</b> anywhere, keep the button held on the second click and drag to a target to send troops from <b>all</b> your buildings at once.</li>
+      <li class="m-only"><b>Rally Cry</b> (buy it in the shop): <b>double-tap</b> anywhere, keep your finger down on the second tap and drag to a target to send troops from <b>all</b> your buildings at once.</li>
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
-      <li class="d-only"><b>Supply lines</b> (from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
-      <li class="m-only"><b>Supply lines</b> (from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
+      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
+      <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
@@ -381,6 +381,8 @@ const STAR_POINTS = 15;
 const DIFF_PAY = { easy: 0.75, normal: 1, hard: 1.5 };
 const clearPay = (li, k) => Math.round((10 + 2 * li) * DIFF_PAY[k]);
 const SHOP = {
+  rally:   { name: 'Rally Cry',      desc: `${MOBILE ? 'Double-tap' : 'Double-click'}, then drag on the second ${MOBILE ? 'tap' : 'click'} to send troops from all your buildings`, cost: [120] },
+  supply:  { name: 'Supply Lines',   desc: 'Buildings can keep forwarding their troops to a target (from level 2)', cost: [100] },
   troops:  { name: 'Reinforcements', desc: '+6 troops in your castle at the start', cost: [30, 60, 100] },
   outpost: { name: 'Outpost',        desc: 'A building next to your castle starts as yours', cost: [80, 180] },
   veteran: { name: 'Veteran Castle', desc: 'Your castle starts at level 1 (once upgrades are unlocked)', cost: [150] },
@@ -684,6 +686,7 @@ function funnelFromSel(froms, to) {
   const fs = funnelSources(froms, to);
   if (!fs.length) return;
   if (stopsFunnel(froms, to)) { fs.forEach(f => f.funnel = null); say('Forwarding stopped', '#3a2e24'); sfx('send'); return; }
+  if (!owned('supply')) { say('Buy Supply Lines in the shop to forward troops'); sfx('deny'); return; }
   if (!G.L.canUpgrade) { say('Supply lines unlock with upgrades on level 2'); sfx('deny'); return; }
   let made = 0, poor = null;
   for (const f of fs) {
@@ -939,6 +942,7 @@ function setShop(open) { $('shop').hidden = !open; $('levels').hidden = open; }
 function refundShop() {
   for (const k in career.owned) career.points += SHOP[k].cost.slice(0, owned(k)).reduce((a, b) => a + b, 0);
   career.owned = {}; saveCareer(); paintMenu();
+  if (G) G.nodes.forEach(n => { if (n.owner === 1) n.funnel = null; });   // a level in progress loses its supply lines too
 }
 function hideMenu() {
   if (G && G.time === 0) return startLevel(G.li);          // not begun yet: rebuild so new purchases and perks apply
@@ -1441,7 +1445,7 @@ function draw() {
     let label = rally ? `All → ${dragAmt}` : `→ ${dragAmt}`;
     if (fwd) {
       const cost = hover ? funnelSources(pFrom, hover).reduce((a, f) => a + (f.funnel === hover ? 0 : supplyCost(f)), 0) : 0;
-      label = !G.L.canUpgrade ? 'Forwarding locked' : hover && stopsFunnel(pFrom, hover) ? '✕ Stop forwarding' : `⇉ Forward${cost ? ` · ▲ ${cost}` : ''}`;
+      label = !owned('supply') || !G.L.canUpgrade ? 'Forwarding locked' : hover && stopsFunnel(pFrom, hover) ? '✕ Stop forwarding' : `⇉ Forward${cost ? ` · ▲ ${cost}` : ''}`;
     }
     badge(label, mouse.x, mouse.y - (MOBILE ? 46 : 22), fwd ? '#12849c' : TEAM[1][1], 14);
     ctx.restore();
@@ -1500,8 +1504,9 @@ cv.addEventListener('pointerdown', e => {
   const tap = lastTap; lastTap = null;
   if (btn) { if (!upgrade(btn.n)) { G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; sfx('deny'); } drag = null; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const double = e.button === 0 && !!tap && e.timeStamp - tap.t < DOUBLE_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_PX;
   drag = { id: e.pointerId, node: n, sx: p.x, sy: p.y, moved: false, forward: false, shift: e.shiftKey || e.metaKey || e.ctrlKey,
-    cx: e.clientX, cy: e.clientY, rally: e.button === 0 && !!tap && e.timeStamp - tap.t < DOUBLE_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_PX };
+    cx: e.clientX, cy: e.clientY, double, rally: double && !!owned('rally') };
   if (spaceHeld) spaceUsed = true;
 });
 /* touch: a second finger, anywhere on screen, flips the drag between sending once and forwarding */
@@ -1528,6 +1533,9 @@ cv.addEventListener('pointerup', e => {
   if (G.over) return;
   if (!d.moved && e.button === 0) lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
   if (d.moved && d.rally) { if (n) sendFromSel(rallySources(n), n); updateHud(); return; }
+  if (d.moved && d.double && n && !(d.node && d.node.owner === 1)) {   // the gesture, not bought yet (from your own building it's a plain drag)
+    G.note = { t: 1.8, text: 'Buy Rally Cry in the shop to send from all buildings' }; sfx('deny'); updateHud(); return;
+  }
   if (MOBILE) {                     // touch has just two gestures: drag one building onto a target to send troops,
     if (d.moved) {                  // and tap any building to open its info drawer
       if (d.node && d.node.owner === 1 && n && n !== d.node) (fwd ? funnelFromSel : sendFromSel)([d.node], n);
