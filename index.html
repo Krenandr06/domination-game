@@ -202,8 +202,8 @@
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
-      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
-      <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
+      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
+      <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
@@ -382,7 +382,7 @@ const DIFF_PAY = { easy: 0.75, normal: 1, hard: 1.5 };
 const clearPay = (li, k) => Math.round((10 + 2 * li) * DIFF_PAY[k]);
 const SHOP = {
   rally:   { name: 'Rally Cry',      desc: `${MOBILE ? 'Double-tap' : 'Double-click'}, then drag on the second ${MOBILE ? 'tap' : 'click'} to send troops from all your buildings`, cost: [120] },
-  supply:  { name: 'Supply Lines',   desc: 'Buildings can keep forwarding their troops to a target (from level 2)', cost: [100] },
+  supply:  { name: 'Supply Lines',   desc: '+1 building that can keep forwarding its troops to a target at once (from level 2)', cost: [40, 60, 80] },
   troops:  { name: 'Reinforcements', desc: '+6 troops in your castle at the start', cost: [30, 60, 100] },
   outpost: { name: 'Outpost',        desc: 'A building next to your castle starts as yours', cost: [80, 180] },
   veteran: { name: 'Veteran Castle', desc: 'Your castle starts at level 1 (once upgrades are unlocked)', cost: [150] },
@@ -404,6 +404,10 @@ let career = parse('dom_career', null);
 if (!career) {            // first run with stars: pay out the levels already beaten
   career = { points: 0, stars: [], owned: {}, perk: null, offer: null };
   for (let i = 0; i < unlocked; i++) { career.stars[i] = 1; career.points += clearPay(i, 'normal') + STAR_POINTS; }
+}
+if (!career.v) {          // Supply Lines used to be one 100-point buy: that now covers the first two tiers (40 + 60)
+  if (career.owned.supply) career.owned.supply = 2;
+  career.v = 2;
 }
 const saveCareer = () => save('dom_career', JSON.stringify(career));
 saveCareer();
@@ -667,6 +671,14 @@ function upgrade(n) {
 }
 
 /* ---- supply lines: a building keeps forwarding its troops to one target until told to stop ---- */
+/* each Supply Lines tier lets one more of your buildings forward at the same time */
+const supplyUsed = () => G.nodes.filter(n => n.owner === 1 && n.funnel).length;
+/* true if forwarding from -> to takes up another line: retargeting, or turning an existing line around, doesn't */
+function needsLine(from, to) {
+  if (from.funnel) return false;
+  for (let n = to, seen = new Set(); n && !seen.has(n); n = n.funnel) { seen.add(n); if (n.funnel === from) return false; }
+  return true;
+}
 function setFunnel(from, to) {
   const c = supplyCost(from);
   if (!G.L.canUpgrade || from === to || (c && from.troops < c + 1)) return false;
@@ -688,13 +700,15 @@ function funnelFromSel(froms, to) {
   if (stopsFunnel(froms, to)) { fs.forEach(f => f.funnel = null); say('Forwarding stopped', '#3a2e24'); sfx('send'); return; }
   if (!owned('supply')) { say('Buy Supply Lines in the shop to forward troops'); sfx('deny'); return; }
   if (!G.L.canUpgrade) { say('Supply lines unlock with upgrades on level 2'); sfx('deny'); return; }
-  let made = 0, poor = null;
+  let made = 0, poor = null, full = false;
   for (const f of fs) {
     if (f.funnel === to || !findPath(f, to)) continue;
+    if (needsLine(f, to) && supplyUsed() >= owned('supply')) { full = true; continue; }
     if (setFunnel(f, to)) made++; else poor = f;
   }
-  if (made) { say('Forwarding set', '#12677a'); sfx('upgrade'); return; }
-  say(poor ? `Needs ${supplyCost(poor) + 1} troops to set up a supply line` : 'No route — you need a chain of your own nodes leading there');
+  const used = `${supplyUsed()}/${owned('supply')}`;
+  if (made) { say(`Forwarding set · ${used} supply lines`, '#12677a'); sfx('upgrade'); return; }
+  say(full ? `All supply lines in use (${used}) — stop one${owned('supply') < SHOP.supply.cost.length ? ' or buy more in the shop' : ' first'}` : poor ? `Needs ${supplyCost(poor) + 1} troops to set up a supply line` : 'No route — you need a chain of your own nodes leading there');
   sfx('deny');
 }
 function forward(n, dt) {
@@ -1444,8 +1458,14 @@ function draw() {
     ctx.save(); ctx.translate(mouse.x, mouse.y); ctx.scale(UI, UI); ctx.translate(-mouse.x, -mouse.y);
     let label = rally ? `All → ${dragAmt}` : `→ ${dragAmt}`;
     if (fwd) {
-      const cost = hover ? funnelSources(pFrom, hover).reduce((a, f) => a + (f.funnel === hover ? 0 : supplyCost(f)), 0) : 0;
-      label = !owned('supply') || !G.L.canUpgrade ? 'Forwarding locked' : hover && stopsFunnel(pFrom, hover) ? '✕ Stop forwarding' : `⇉ Forward${cost ? ` · ▲ ${cost}` : ''}`;
+      let free = owned('supply') - supplyUsed(), cost = 0, fits = 0, full = false;
+      for (const f of hover ? funnelSources(pFrom, hover) : []) {
+        if (f.funnel === hover) continue;
+        if (needsLine(f, hover) && free-- <= 0) { full = true; continue; }
+        fits++; cost += supplyCost(f);
+      }
+      label = !owned('supply') || !G.L.canUpgrade ? 'Forwarding locked' : hover && stopsFunnel(pFrom, hover) ? '✕ Stop forwarding'
+        : full && !fits ? 'No free supply lines' : `⇉ Forward${cost ? ` · ▲ ${cost}` : ''}`;
     }
     badge(label, mouse.x, mouse.y - (MOBILE ? 46 : 22), fwd ? '#12849c' : TEAM[1][1], 14);
     ctx.restore();
