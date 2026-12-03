@@ -165,6 +165,10 @@
   .tiers{color:#d89410}
   button.danger{color:#a8262b;border-color:#e5484d}
   button.danger:hover:not(:disabled){background:#fff0f0}
+  .lvl .cx{position:absolute;top:6px;right:6px;display:flex;gap:2px}
+  .lvl .cx a{padding:1px 5px;border-radius:6px;color:var(--dim);font-weight:900}
+  .lvl .cx a:hover{background:var(--panel2);color:var(--ink)}
+  small.dim{color:var(--dim);font-weight:700;grid-column:1/-1}
   kbd{background:#fffaf0;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:700 12px Nunito,system-ui,sans-serif;color:var(--ink)}
 </style>
 </head>
@@ -193,6 +197,8 @@
     <div id="mPerks"></div>
     <div class="mhead"><h2>Choose a level</h2><span class="seg" id="menuDiff"><button data-d="easy" class="dif">Easy</button><button data-d="normal" class="dif">Normal</button><button data-d="hard" class="dif">Hard</button></span></div>
     <div class="lvls" id="lvlGrid"></div>
+    <div class="mhead" style="margin-top:18px"><h2>My levels</h2><button id="bImportLvl">Import</button><a href="editor.html"><button>✎ Level editor</button></a></div>
+    <div class="lvls" id="customGrid"></div>
     <div class="mfoot"><button id="bHow">How to play</button><span class="sp"></span><button id="bContinue" class="on">Continue</button></div>
     <div id="how" hidden><ul>
       <li class="d-only"><b>Click</b> one of your buildings (blue roofs), then click a target to send troops, or <b>drag</b> from one to the other.</li>
@@ -249,6 +255,7 @@
       <div class="row"><button id="bRestart">Restart level</button><button id="bReset" class="danger" hidden>Reset all save data</button></div>
     </div>
 
+<script src="level-format.js"></script>
 <script>
 "use strict";
 /* ============ constants ============ */
@@ -579,15 +586,7 @@ function buildEdges(nodes, L, rnd) {
     edges.forEach(e => e.bridge = crosses(e));
   }
   const out = edges.map(e => ({ a: e[0], b: e[1], mud: false, one: false, bridge: !!e.bridge }));
-  const link = () => {
-    nodes.forEach(n => { n.adj = []; n.radj = []; n.nb = []; n.way = new Map(); });
-    for (const e of out) {
-      const { a, b } = e;
-      a.adj.push(b); b.radj.push(a);
-      if (!e.one) { b.adj.push(a); a.radj.push(b); }
-      a.nb.push(b); b.nb.push(a); a.way.set(b, e); b.way.set(a, e);
-    }
-  };
+  const link = () => linkRoads(nodes, out);
   link();
   const shuffled = () => [...out].map(e => [rnd(), e]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
   if (L.oneway) {                      // direct roads one at a time, keeping every building reachable from every other
@@ -605,15 +604,62 @@ function buildEdges(nodes, L, rnd) {
   return out;
 }
 
+function linkRoads(nodes, out) {
+  nodes.forEach(n => { n.adj = []; n.radj = []; n.nb = []; n.way = new Map(); });
+  for (const e of out) {
+    const { a, b } = e;
+    a.adj.push(b); b.radj.push(a);
+    if (!e.one) { b.adj.push(a); a.radj.push(b); }
+    a.nb.push(b); b.nb.push(a); a.way.set(b, e); b.way.set(a, e);
+  }
+}
+
+/* ============ custom levels (made in editor.html, format in level-format.js) ============ */
+/* builds a game state from a validated custom level; your main castle becomes node 0 */
+function buildCustom(C) {
+  const owners = { neutral: 0, you: 1 };
+  for (const k in PERS) owners[k] = PERS[k].owner;
+  const order = C.buildings.map((b, i) => i);
+  const home = C.buildings.findIndex(b => b.owner === 'you' && b.type === 'hub');
+  const first = home >= 0 ? home : C.buildings.findIndex(b => b.owner === 'you');
+  order.splice(order.indexOf(first), 1); order.unshift(first);
+  const nodes = order.map(i => { const b = C.buildings[i], n = makeNode(b.type, b.x, b.y, owners[b.owner], b.troops); n.lvl = b.lvl; return n; });
+  const at = new Map(order.map((src, i) => [src, nodes[i]]));
+  nodes.forEach((n, i) => n.id = i);
+  const foes = [...new Set(C.buildings.map(b => b.owner).filter(o => PERS[o]))];
+  const cross = (a, b) => C.river && (a.x < riverX(a.y)) !== (b.x < riverX(b.y));
+  const edges = C.roads.map(r => { const a = at.get(r.a), b = at.get(r.b); return { a, b, mud: r.mud, one: r.oneway, bridge: cross(a, b) }; });
+  linkRoads(nodes, edges);
+  const L = { name: C.name, tip: C.tip, par: C.par, ai: C.ai, fog: C.fog, canUpgrade: C.upgrades, foes, custom: true };
+  const ai = {};
+  foes.forEach((p, i) => ai[PERS[p].owner] = { t: 1.5 + i * 0.7, p });
+  const river = C.river ? Array.from({ length: 81 }, (_, i) => { const y = -700 + i * 25; return { x: riverX(y), y }; }) : null;
+  return { nodes, edges, river, squads: [], parts: [], rings: [], shots: [], li: -1, L, ai, over: false, time: 0, lost: 0,
+    mod: { speed: 1, def: 0, prod: 1, cost: 1 }, perk: null, custom: C };
+}
+let fromEditor = false;                  // the level being played came from the editor's Play test button
+function startCustom(C, test) {
+  if (test !== undefined) fromEditor = test;
+  W = LW; H = LH;
+  G = buildCustom(C);
+  G.portrait = false;
+  if (C.boons) applyBoons(G);            // shop purchases only: the next-level perk is kept for the campaign
+  beginLevel(MOBILE ? C.name : `Custom: ${C.name}`);
+}
+const restartLevel = () => G.custom ? startCustom(G.custom) : startLevel(G.li);
+
 function startLevel(li) {
   W = LW; H = LH;
   G = genLevel(li);
   G.portrait = false;
   G.perk = career.perk;
   applyBoons(G);
+  beginLevel(MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`);
+}
+function beginLevel(title) {
   sel = []; drag = null; spaceHeld = false; setPaused(false); inspectNode(null);
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
-  $('lvlName').textContent = MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`;
+  $('lvlName').textContent = title;
   const tip = (MOBILE && G.L.tipM) || G.L.tip;
   const who = G.L.foes.map(p => `${NAME[PERS[p].owner]}: ${PERS[p].label}`).join(' · ');
   const dots = G.L.foes.map((p, i, a) => `${COL[PERS[p].owner]} ${i / a.length * 100}% ${(i + 1) / a.length * 100}%`);
@@ -888,25 +934,28 @@ function checkEnd() {
   const foe = G.nodes.some(n => n.owner > 1) || G.squads.some(s => s.owner > 1);
   if (!foe) {
     G.over = true;
+    if (G.custom) { sfx('win'); showResult({ got: 1 | (G.time <= G.L.par ? 2 : 0) | (G.lost === 0 ? 4 : 0) }); return; }
     if (G.li + 1 > unlocked) { unlocked = G.li + 1; save('dom_unlocked', unlocked); }
     sfx('win'); showResult(reward());
   } else if (!mineN && !mineS) { G.over = true; sfx('lose'); showResult(null); }
 }
 function showResult(r) {
   inspectNode(null);
-  const win = !!r, last = G.li >= LEVELS.length - 1, secs = Math.round(G.time);
+  const win = !!r, custom = !!G.custom, last = custom || G.li >= LEVELS.length - 1, secs = Math.round(G.time);
   const detail = [`${secs}s`, `par ${G.L.par}s`, G.lost ? `${G.lost} lost` : 'none lost'];
   const stars = win ? `<div class="stars">${[1, 2, 4].map((b, i) => `<div class="${r.got & b ? 'on' : ''}"><b>★</b><small>${STAR_NAMES[i]}</small><small>${i === 0 ? detail[0] : i === 1 ? detail[1] : detail[2]}</small></div>`).join('')}</div>
-    <p class="pay">+${r.pay + r.bonus} career points <small>(${r.first ? 'clear' : 'replay'} ${r.pay}${r.fresh ? `, ${r.fresh} new star${r.fresh > 1 ? 's' : ''} ${r.bonus}` : ''}) · ${career.points} total</small></p>` : '';
+    ${custom ? '' : `<p class="pay">+${r.pay + r.bonus} career points <small>(${r.first ? 'clear' : 'replay'} ${r.pay}${r.fresh ? `, ${r.fresh} new star${r.fresh > 1 ? 's' : ''} ${r.bonus}` : ''}) · ${career.points} total</small></p>`}` : '';
   const paint = () => {
-    $('card').innerHTML = `<h1>${win ? (last ? 'Total Domination!' : 'Victory!') : 'Defeated'}</h1>
-      <p>${win ? 'Every enemy has been wiped off the map.' : `You lost your last building after ${secs}s.`}</p>${stars}${win ? perkCards() : ''}
+    $('card').innerHTML = `<h1>${win ? (last && !custom ? 'Total Domination!' : 'Victory!') : 'Defeated'}</h1>
+      <p>${win ? 'Every enemy has been wiped off the map.' : `You lost your last building after ${secs}s.`}</p>${stars}${win && !custom ? perkCards() : ''}
       <div class="row">
         ${win && !last ? '<button id="rNext" class="on">Next level</button>' : ''}
+        ${custom && fromEditor ? '<button id="rEdit" class="on">◂ Back to editor</button>' : ''}
         <button id="rRetry">${win ? 'Replay' : 'Try again'}</button><button id="rMenu">Menu &amp; shop</button></div>`;
     const li = G.li;
     if ($('rNext')) $('rNext').onclick = () => startLevel(li + 1);
-    $('rRetry').onclick = () => startLevel(li);
+    if ($('rEdit')) $('rEdit').onclick = () => location.href = 'editor.html';
+    $('rRetry').onclick = restartLevel;
     $('rMenu').onclick = showMenu;
     bindPerks($('card'), paint);
   };
@@ -921,7 +970,7 @@ function showMenu() {
   paintMenu();
   const cont = G && !G.over;
   $('bContinue').style.display = cont ? '' : 'none';
-  if (cont) $('bContinue').textContent = `Continue level ${G.li + 1} ▸`;
+  if (cont) $('bContinue').textContent = G.custom ? `Continue ${G.L.name} ▸` : `Continue level ${G.li + 1} ▸`;
   $('menu').style.display = 'block';
   drawLogo();
 }
@@ -938,6 +987,7 @@ function paintMenu() {
   $('lvlGrid').innerHTML = h;
   $('lvlGrid').querySelectorAll('[data-l]').forEach(b => b.onclick = () => startLevel(+b.dataset.l));
   $('mScore').textContent = `★ ${total}/${LEVELS.length * 3} · ${career.points} points`;
+  paintCustom();
   $('mPerks').innerHTML = perkCards();
   bindPerks($('mPerks'), paintMenu);
   $('shopList').innerHTML = Object.entries(SHOP).map(([k, it]) => {
@@ -952,6 +1002,28 @@ function paintMenu() {
   });
   $('shopPts').textContent = `${career.points} points`;
 }
+function paintCustom() {
+  const a = DomLevel.list();
+  $('customGrid').innerHTML = a.length ? a.map((L, i) => {
+    const foes = [...new Set(L.buildings.map(b => b.owner).filter(o => PERS[o]))];
+    return `<button data-c="${i}" class="lvl"><span class="nm">${esc(L.name)}</span><small>${L.buildings.length} buildings · par ${L.par}s</small>
+      <span class="foes">${foes.map(p => `<i style="background:${COL[PERS[p].owner]}" title="${PERS[p].label}"></i>`).join('')}</span>
+      <span class="cx"><a data-edit="${i}" title="Edit">✎</a><a data-del="${i}" title="Delete">✕</a></span></button>`;
+  }).join('') : '<small class="dim">No custom levels yet. Build one in the editor, or import a level file.</small>';
+  $('customGrid').querySelectorAll('[data-c]').forEach(b => b.onclick = e => {
+    const L = a[+b.dataset.c], t = e.target.dataset;
+    if (t.edit) location.href = 'editor.html?edit=' + encodeURIComponent(L.name);
+    else if (t.del) { if (confirm(`Delete "${L.name}"?`)) { DomLevel.remove(L.name); paintCustom(); } }
+    else startCustom(L, false);
+  });
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function importLevel(text) {
+  const r = DomLevel.validate(text);
+  if (!r.level) { alert('Could not import this level:\n' + r.errors.join('\n')); return; }
+  if (DomLevel.list().some(o => o.name === r.level.name) && !confirm(`Replace your level "${r.level.name}"?`)) return;
+  DomLevel.put(r.level); paintCustom();
+}
 function setShop(open) { $('shop').hidden = !open; $('levels').hidden = open; }
 function refundShop() {
   for (const k in career.owned) career.points += SHOP[k].cost.slice(0, owned(k)).reduce((a, b) => a + b, 0);
@@ -959,7 +1031,7 @@ function refundShop() {
   if (G) G.nodes.forEach(n => { if (n.owner === 1) n.funnel = null; });   // a level in progress loses its supply lines too
 }
 function hideMenu() {
-  if (G && G.time === 0) return startLevel(G.li);          // not begun yet: rebuild so new purchases and perks apply
+  if (G && G.time === 0) return restartLevel();          // not begun yet: rebuild so new purchases and perks apply
   $('menu').style.display = 'none'; setPaused(false);
 }
 function drawLogo() {
@@ -1600,7 +1672,7 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 function setDiff(k, restart) {
   diffKey = k; save('dom_diff', k);
   document.querySelectorAll('.dif').forEach(b => b.classList.toggle('on', b.dataset.d === k));
-  if (restart && G && $('menu').style.display !== 'block') startLevel(G.li);
+  if (restart && G && $('menu').style.display !== 'block') restartLevel();
 }
 diffKey = load('dom_diff', 'normal'); if (!DIFFS[diffKey]) diffKey = 'normal';
 setDiff(diffKey, false);
@@ -1609,7 +1681,7 @@ document.querySelectorAll('#menuDiff .dif').forEach(b => b.onclick = () => setDi
 function setPaused(v) { paused = v; $('bPause').textContent = paused ? '▶' : '❚❚'; $('bPause').title = paused ? 'Resume (Space)' : 'Pause (Space)'; }
 function togglePause() { setPaused(!paused); }
 $('bPause').onclick = togglePause;
-$('bRestart').onclick = () => { $('settings').classList.remove('open'); if (G) startLevel(G.li); };
+$('bRestart').onclick = () => { $('settings').classList.remove('open'); if (G) restartLevel(); };
 $('bMenu').onclick = showMenu;
 /* the bottom button of the settings panel: restart while in a level, erase the save from the main menu */
 let resetArmed = false;
@@ -1754,8 +1826,12 @@ function frame(now) {
   } catch (err) { console.error(err); }
 }
 resize();
-startLevel(Math.min(unlocked, LEVELS.length - 1));
-showMenu();
+$('bImportLvl').onclick = () => DomLevel.pick(importLevel);
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && $('menu').style.display === 'block') f.text().then(importLevel); });
+const testLevel = new URLSearchParams(location.search).get('play') === 'test' && DomLevel.validate(load(DomLevel.TEST, '')).level;
+if (testLevel) { history.replaceState(null, '', location.pathname); startCustom(testLevel, true); }
+else { startLevel(Math.min(unlocked, LEVELS.length - 1)); showMenu(); }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 window.__dbg = () => ({ G, startLevel }); // handy for poking at state from the console
 requestAnimationFrame(frame);
