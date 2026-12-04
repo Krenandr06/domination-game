@@ -139,7 +139,10 @@ const OWN = {   // owner -> [label, color]; enemy colors match the game
 const TY = {    // type -> [label, glyph, radius, default troops]
   hub: ['Castle', '♜', 30, 20], village: ['Village', '⌂', 22, 10], fort: ['Tower', '⛫', 25, 18],
   barracks: ['Barracks', '⚔', 24, 16], watch: ['Watchtower', '◬', 23, 16], market: ['Market', '⚖', 25, 16],
+  junction: ['Junction', '', 8, 0],
 };
+const PLACE = TYPES.filter(t => t !== 'junction');   // junctions are made with the road tool, not placed
+const isJ = i => L.buildings[i] && L.buildings[i].type === 'junction';
 const DRAFT = 'dom_editor_draft';
 
 /* ============ state ============ */
@@ -148,11 +151,12 @@ const blank = () => ({ format: 'domination-level', v: 1, name: 'My Level', tip: 
 let L = blank();
 let tool = 'build', curType = 'village', curOwner = 'neutral', snap = true;
 let sel = null;            // { kind: 'b' | 'r', i }
-let drag = null, hover = null, mouse = { x: 0, y: 0 }, roadFrom = null;
+let drag = null, hover = null, mouse = { x: 0, y: 0 };
+let roadFrom = null;       // where the road being drawn starts: { i } a building/junction, or { ra, rb, p } a point on the road ra-rb
 let undo = [], redo = [];
 
 function snapshot() { undo.push(JSON.stringify(L)); if (undo.length > 200) undo.shift(); redo = []; }
-function restore(from, to) { if (!from.length) return; to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); sel = null; changed(false); }
+function restore(from, to) { if (!from.length) return; to.push(JSON.stringify(L)); L = JSON.parse(from.pop()); sel = null; roadFrom = null; changed(false); }
 function changed(fields = true) {
   try { localStorage.setItem(DRAFT, JSON.stringify(L)); } catch (e) {}
   if (fields) syncFields();
@@ -178,6 +182,21 @@ function hitRoad(p) {
   L.roads.forEach((r, i) => { const d = segDist(p, L.buildings[r.a], L.buildings[r.b]); if (d < bd) { bd = d; best = i; } });
   return best;
 }
+/* nearest point on segment a-b */
+function project(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+  return { x: Math.round(a.x + t * dx), y: Math.round(a.y + t * dy) };
+}
+/* what a road can attach to at p: a building or junction, or a point along an existing road (which becomes a T junction) */
+function anchorAt(p) {
+  const b = hitBuilding(p); if (b >= 0) return { i: b };
+  const r = hitRoad(p); if (r < 0) return null;
+  const { a, b: z } = L.roads[r];
+  return { ra: a, rb: z, p: project(p, L.buildings[a], L.buildings[z]) };
+}
+const anchorPos = A => A.i != null ? L.buildings[A.i] : A.p;
+const sameAnchor = (A, Z) => A.i != null ? A.i === Z.i : Z.i == null && Math.min(A.ra, A.rb) === Math.min(Z.ra, Z.rb) && Math.max(A.ra, A.rb) === Math.max(Z.ra, Z.rb);
 const roadIndex = (a, b) => L.roads.findIndex(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
 const clampPos = p => {
   let x = Math.min(W - 30, Math.max(30, p.x)), y = Math.min(H - 30, Math.max(30, p.y));
@@ -195,25 +214,59 @@ function addBuilding(p) {
 }
 function deleteBuilding(i) {
   snapshot();
+  const rs = L.roads.filter(r => r.a === i || r.b === i);
+  if (isJ(i) && rs.length === 2) {               // a junction on a plain stretch of road: join the two halves back up
+    const [p, q] = rs, x = p.a === i ? p.b : p.a, y = q.a === i ? q.b : q.a;
+    if (x !== y && roadIndex(x, y) < 0) {
+      const into = p.b === i, outOf = q.a === i;    // one-way p: x -> i, q: i -> y keeps its direction
+      let oneway = false, a = x, b = y;
+      if (p.oneway || q.oneway) {
+        if ((!p.oneway || into) && (!q.oneway || outOf)) oneway = true;
+        else if ((!p.oneway || !into) && (!q.oneway || !outOf)) { oneway = true; a = y; b = x; }
+      }
+      L.roads.push({ a, b, mud: p.mud || q.mud, oneway });
+    }
+  }
   L.buildings.splice(i, 1);
   L.roads = L.roads.filter(r => r.a !== i && r.b !== i).map(r => ({ ...r, a: r.a > i ? r.a - 1 : r.a, b: r.b > i ? r.b - 1 : r.b }));
   sel = null; changed();
 }
-function deleteRoad(i) { snapshot(); L.roads.splice(i, 1); sel = null; changed(); }
-function toggleRoad(a, b) {
-  if (a === b) return;
-  snapshot();
-  const k = roadIndex(a, b);
-  if (k >= 0) { L.roads.splice(k, 1); sel = null; }
-  else { L.roads.push({ a, b, mud: false, oneway: false }); sel = { kind: 'r', i: L.roads.length - 1 }; }
-  changed();
+/* turns a point along a road into a junction, splitting the road in two; returns the junction's index */
+function splitRoad(A) {
+  let k = roadIndex(A.ra, A.rb);
+  if (k < 0) {                                   // already split by the other end of this road: use the nearest piece
+    let bd = 3; L.roads.forEach((r, j) => { const d = segDist(A.p, L.buildings[r.a], L.buildings[r.b]); if (d < bd) { bd = d; k = j; } });
+    if (k < 0) return -1;
+  }
+  const r = L.roads[k], j = L.buildings.length;
+  L.buildings.push({ type: 'junction', x: A.p.x, y: A.p.y, owner: 'neutral', troops: 0, lvl: 0 });
+  L.roads.splice(k, 1, { a: r.a, b: j, mud: r.mud, oneway: r.oneway }, { a: j, b: r.b, mud: r.mud, oneway: r.oneway });
+  return j;
 }
+/* a road between two anchors. `add` only adds (shift-chaining); otherwise an existing road is toggled off.
+   Returns the index the road ended at, or -1 if nothing was done */
+function connect(A, Z, add) {
+  if (!A || !Z || sameAnchor(A, Z)) return -1;
+  if (A.i != null && Z.i != null && roadIndex(A.i, Z.i) >= 0 && add) return Z.i;
+  const onOwn = (R, B) => R.i == null && B.i != null && (B.i === R.ra || B.i === R.rb);
+  if (onOwn(A, Z) || onOwn(Z, A)) return -1;    // a road onto its own end would just double up
+  snapshot();
+  const a = A.i != null ? A.i : splitRoad(A), z = Z.i != null ? Z.i : splitRoad(Z);
+  if (a < 0 || z < 0 || a === z) { undo.pop(); return -1; }
+  const k = roadIndex(a, z);
+  if (k >= 0) { L.roads.splice(k, 1); sel = null; }
+  else { L.roads.push({ a, b: z, mud: false, oneway: false }); sel = { kind: 'r', i: L.roads.length - 1 }; }
+  changed();
+  return z;
+}
+function deleteRoad(i) { snapshot(); L.roads.splice(i, 1); sel = null; changed(); }
 /* roads like the game's random maps: a Gabriel graph (no road runs through another building), long roads trimmed while everything stays connected */
 function autoRoads() {
-  const B = L.buildings;
-  if (B.length < 2) return;
+  if (L.buildings.filter(b => b.type !== 'junction').length < 2) return;
   if (L.roads.length && !confirm('Replace all roads with automatic ones?')) return;
   snapshot();
+  L.buildings = L.buildings.filter(b => b.type !== 'junction');   // junctions only make sense with hand-drawn roads
+  const B = L.buildings;
   let es = [];
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
     const a = B[i], b = B[j], d = dist(a, b), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
@@ -276,14 +329,25 @@ function draw() {
     }
   });
   // road being drawn
-  if (roadFrom != null) {
-    const a = B[roadFrom], h = hover && hover.kind === 'b' && hover.i !== roadFrom ? B[hover.i] : mouse;
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); line(a, h); ctx.setLineDash([]);
+  if (tool === 'road') {
+    const Z = !drag || drag.road ? anchorAt(mouse) : null;
+    if (roadFrom) {
+      const h = Z && !sameAnchor(roadFrom, Z) ? anchorPos(Z) : mouse;
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); line(anchorPos(roadFrom), h); ctx.setLineDash([]);
+      if (roadFrom.i == null) junctionMark(roadFrom.p);
+    }
+    if (Z && Z.i == null) junctionMark(Z.p);       // where a T junction would go
   }
   B.forEach((b, i) => {
     const [, glyph, r] = TY[b.type], col = OWN[b.owner][1];
-    const isSel = sel && sel.kind === 'b' && sel.i === i, isHov = hover && hover.kind === 'b' && hover.i === i;
-    if (isSel || isHov || roadFrom === i) { ctx.fillStyle = isSel || roadFrom === i ? '#ffd166' : 'rgba(255,255,255,.55)'; circle(b.x, b.y, r + 6); ctx.fill(); }
+    const isSel = sel && sel.kind === 'b' && sel.i === i, isHov = hover && hover.kind === 'b' && hover.i === i, isFrom = roadFrom && roadFrom.i === i;
+    if (isSel || isHov || isFrom) { ctx.fillStyle = isSel || isFrom ? '#ffd166' : 'rgba(255,255,255,.55)'; circle(b.x, b.y, r + (b.type === 'junction' ? 4 : 6)); ctx.fill(); }
+    if (b.type === 'junction') {
+      ctx.fillStyle = '#a98552'; circle(b.x, b.y, r); ctx.fill();
+      ctx.fillStyle = '#d8b77c'; circle(b.x, b.y, r - 2.5); ctx.fill();
+      ctx.fillStyle = '#6e4f2e'; circle(b.x, b.y, 2.5); ctx.fill();
+      return;
+    }
     ctx.fillStyle = '#2f2933'; circle(b.x, b.y, r + 2); ctx.fill();
     ctx.fillStyle = col; circle(b.x, b.y, r); ctx.fill();
     if (b.type === 'hub') { ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = 2; circle(b.x, b.y, r - 5); ctx.stroke(); }
@@ -309,6 +373,7 @@ function draw() {
   ctx.strokeStyle = '#2f2933'; ctx.lineWidth = 3; ctx.strokeRect(0, 0, W, H);
 }
 const inside = p => p.x >= 0 && p.y >= 0 && p.x <= W && p.y <= H;
+function junctionMark(p) { ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#2f2933'; ctx.lineWidth = 2; circle(p.x, p.y, 7); ctx.fill(); ctx.stroke(); }
 function line(a, b) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); }
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -329,12 +394,15 @@ cv.addEventListener('pointerdown', e => {
     return;
   }
   if (tool === 'road') {
-    if (h && h.kind === 'b') {
-      if (roadFrom != null && roadFrom !== h.i) { toggleRoad(roadFrom, h.i); roadFrom = e.shiftKey ? h.i : null; }
-      else roadFrom = h.i;
-      drag = { road: true };
-    } else if (h) { sel = h; paintSel(); roadFrom = null; }
-    else roadFrom = null;
+    const A = anchorAt(p);
+    if (A && roadFrom && !sameAnchor(roadFrom, A)) {         // second click of click-click drawing
+      const z = connect(roadFrom, A, e.shiftKey);
+      roadFrom = e.shiftKey && z >= 0 ? { i: z } : null;
+    } else {
+      roadFrom = A;
+      if (A && A.i == null) { sel = h; paintSel(); }       // clicking a road also selects it
+    }
+    drag = { road: true, sx: p.x, sy: p.y };
     draw(); return;
   }
   // select / build: grab a building to move it
@@ -348,6 +416,11 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   const p = toWorld(e); mouse = p;
+  // road tool + Shift: every building or junction the pointer passes over joins the chain, no clicking needed
+  if (tool === 'road' && e.shiftKey && roadFrom) {
+    const b = hitBuilding(p);
+    if (b >= 0 && b !== roadFrom.i) { const z = connect(roadFrom, { i: b }, true); if (z >= 0) roadFrom = { i: z }; }
+  }
   if (drag && drag.i != null) {
     if (!drag.moved) { snapshot(); drag.moved = true; }
     Object.assign(L.buildings[drag.i], clampPos({ x: p.x + drag.dx, y: p.y + drag.dy }));
@@ -358,9 +431,11 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerup', e => {
   const p = toWorld(e);
-  if (drag && drag.road && roadFrom != null) {              // drag-and-release road drawing
-    const b = hitBuilding(p);
-    if (b >= 0 && b !== roadFrom) { toggleRoad(roadFrom, b); roadFrom = null; }
+  if (drag && drag.road && roadFrom && Math.hypot(p.x - drag.sx, p.y - drag.sy) > 8) {   // drag-and-release road drawing
+    const Z = anchorAt(p);
+    if (Z && !sameAnchor(roadFrom, Z)) { const z = connect(roadFrom, Z, e.shiftKey); roadFrom = e.shiftKey && z >= 0 ? { i: z } : null; }
+    else if (e.shiftKey) {}                                 // a Shift chain keeps going from its last stop
+    else roadFrom = null;
   }
   if (drag && drag.moved) changed();
   drag = null; draw();
@@ -373,7 +448,7 @@ function setTool(t) {
   $('hint').innerHTML = {
     select: '<b>Click</b> a building or road to edit it · <b>drag</b> to move · <kbd>Del</kbd> deletes',
     build: '<b>Click</b> empty grass to place the building chosen on the right · drag buildings to move them',
-    road: '<b>Drag</b> from one building to another (or click both) to add a road · do it again to remove it · hold <kbd>Shift</kbd> to chain',
+    road: '<b>Drag</b> between buildings (or click both) to add a road, again to remove it · drop on a road for a <b>T junction</b> · hold <kbd>Shift</kbd> and sweep over buildings to chain roads',
     erase: '<b>Click</b> a building or road to delete it (right-click erases with any tool)',
   }[t];
   draw();
@@ -399,7 +474,7 @@ addEventListener('keydown', e => {
 
 /* ============ side panel ============ */
 function paintPalette() {
-  $('types').innerHTML = TYPES.map(t => `<button data-type="${t}" class="${t === curType ? 'on' : ''}"><span>${TY[t][1]}</span>${TY[t][0]}</button>`).join('');
+  $('types').innerHTML = PLACE.map(t => `<button data-type="${t}" class="${t === curType ? 'on' : ''}"><span>${TY[t][1]}</span>${TY[t][0]}</button>`).join('');
   $('owners').innerHTML = DomLevel.OWNERS.map(o => `<button data-owner="${o}" class="${o === curOwner ? 'on' : ''}"><i style="background:${OWN[o][1]}"></i>${OWN[o][0]}</button>`).join('');
   document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { curType = b.dataset.type; paintPalette(); setTool('build'); });
   document.querySelectorAll('[data-owner]').forEach(b => b.onclick = () => { curOwner = b.dataset.owner; paintPalette(); setTool('build'); });
@@ -409,7 +484,14 @@ function paintSel() {
   const box = $('selBox');
   if (sel && sel.kind === 'b' && L.buildings[sel.i]) {
     const b = L.buildings[sel.i];
-    box.innerHTML = `<div class="two"><div class="f"><label>Type</label><select id="sType">${opts(TYPES, b.type, t => TY[t][0])}</select></div>
+    if (b.type === 'junction') {
+      const n = L.roads.filter(r => r.a === sel.i || r.b === sel.i).length;
+      box.innerHTML = `<b>Road junction</b> · ${n} road${n === 1 ? '' : 's'}<br><small class="dim">Troops of any side march straight through. Drag it to bend the roads. Deleting one with 2 roads joins them back up.</small>
+        <div class="row"><button id="sDel" class="danger">Delete junction</button></div>`;
+      $('sDel').onclick = () => deleteBuilding(sel.i);
+      return;
+    }
+    box.innerHTML = `<div class="two"><div class="f"><label>Type</label><select id="sType">${opts(PLACE, b.type, t => TY[t][0])}</select></div>
       <div class="f"><label>Owner</label><select id="sOwner">${opts(DomLevel.OWNERS, b.owner, o => OWN[o][0])}</select></div>
       <div class="f"><label>Troops</label><input type="number" id="sTroops" min="0" max="999" value="${b.troops}"></div>
       <div class="f"><label>Level</label><select id="sLvl">${opts([0, 1, 2, 3], b.lvl, v => v ? '▲'.repeat(v) : 'None')}</select></div></div>
@@ -452,7 +534,8 @@ function check() {
   const r = DomLevel.validate(L), m = [];
   r.errors.forEach(t => m.push(`<div class="err">${t}</div>`));
   r.warnings.forEach(t => m.push(`<div class="warn">${t}</div>`));
-  if (!m.length) m.push(`<div class="ok">Ready to play · ${L.buildings.length} buildings, ${L.roads.length} roads</div>`);
+  const nj = L.buildings.filter(b => b.type === 'junction').length;
+  if (!m.length) m.push(`<div class="ok">Ready to play · ${L.buildings.length - nj} buildings, ${L.roads.length} roads${nj ? `, ${nj} junction${nj > 1 ? 's' : ''}` : ''}</div>`);
   $('msgs').innerHTML = m.join('');
   return r;
 }

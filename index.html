@@ -208,7 +208,7 @@
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
-      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
+      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Shift</kbd> or <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
       <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
@@ -356,7 +356,28 @@ const LEVELS = [
     tip: 'Every castle starts in a corner. Enemies fight each other too.' },
   { name: 'Four Corners',  n: 21, en: 3, ai: 0.9,  bonus: 14, par: 210, corners: true, foes: ['turtle', 'expander', 'hunter'], mix: { fort: 0.15, barracks: 0.1, watch: 0.1, market: 0.2 } },
   { name: 'Crossfire',     n: 22, en: 3, ai: 1.0,  bonus: 18, par: 220, corners: true, foes: ['rusher', 'expander', 'hunter'], mix: { fort: 0.2, barracks: 0.15, watch: 0.2, market: 0.1 } },
+  // hand-made maps, made in the level editor: b = buildings [type, x, y, owner, troops, level?], r = roads [a, b, 'm' mud / 'o' one-way a -> b]
+  { name: 'Midline Good Sir', ai: 0.7, par: 180, map: {
+      b: [['hub',110,310,'you',25],['hub',890,310,'balanced',25],['fort',450,310,'neutral',10],['fort',620,310,'neutral',10],['barracks',280,460,'neutral',16],['barracks',280,180,'neutral',16],['barracks',750,190,'neutral',16],['barracks',750,470,'neutral',16],['market',280,310,'neutral',16],['market',750,320,'neutral',16],['village',150,200,'neutral',10],['village',60,110,'neutral',10],['village',160,440,'neutral',10],['village',40,520,'neutral',10],['village',960,510,'neutral',10],['village',900,440,'neutral',10],['village',890,150,'neutral',10],['village',960,80,'neutral',10],['watch',400,60,'neutral',16],['watch',400,550,'neutral',16],['watch',680,550,'neutral',16],['watch',670,60,'neutral',16],['hub',540,60,'turtle',20],['hub',540,570,'rusher',20],['village',470,480,'neutral',10],['village',620,490,'neutral',10],['village',620,140,'neutral',10],['village',430,150,'neutral',10],['fort',540,180,'neutral',20],['hub',540,460,'neutral',20]],
+      r: [[0,11],[0,12],[13,0],[12,13],[10,11],[10,0],[5,10],[12,4],[0,8],[4,2],[5,2],[3,2],[2,8],[5,8],[8,4],[19,24],[25,20],[20,23],[23,25],[25,29],[29,23],[23,24],[23,19],[20,7],[25,7],[15,7],[14,7],[1,15],[14,1],[7,9],[1,9],[1,6],[16,1],[17,1],[9,6],[26,22],[22,28],[27,22],[18,22],[18,27],[27,28],[26,28],[21,22],[21,26],[3,9],[29,24],[17,16],[14,15],[3,28],[28,2],[2,29],[3,29],[19,4],[4,24],[27,5],[6,26]] },
+    tip: 'Three castles share one middle. Hold the center forts and every front is yours to feed.' },
+  { name: 'Defense, Naturally', ai: 1, par: 180, river: true, map: {
+      b: [['hub',110,310,'you',25],['hub',890,310,'balanced',25],['fort',850,150,'neutral',18],['fort',700,310,'neutral',18],['fort',850,450,'neutral',18],['barracks',800,240,'neutral',16],['barracks',800,350,'neutral',16],['village',200,250,'neutral',10],['village',200,400,'neutral',10],['village',50,450,'neutral',10],['village',50,170,'neutral',10],['market',250,150,'neutral',16],['market',240,520,'neutral',16],['watch',300,320,'neutral',16],['market',700,150,'neutral',16],['market',700,510,'neutral',16],['village',600,200,'neutral',10],['village',600,430,'neutral',10],['barracks',400,200,'neutral',16],['barracks',400,450,'neutral',16],['village',770,60,'neutral',10],['village',780,570,'neutral',10]],
+      r: [[10,0],[0,9],[9,8],[8,0],[0,7],[11,7],[11,10],[10,9],[8,7],[7,10],[12,8],[12,9],[6,5],[5,1],[1,6],[4,6],[6,3],[5,2],[5,3],[1,2],[1,4],[4,3],[3,2],[14,3],[3,16],[17,3],[3,15],[12,13],[13,11],[13,7],[13,8],[16,17],[18,11],[19,12],[16,18],[17,19],[2,14],[4,15],[15,17,'o'],[14,16,'o'],[21,15],[4,21],[2,20],[14,20]] },
+    tip: 'Teal is dug in behind the river. Grow rich on your markets before you cross.' },
+  { name: 'All \'Round', ai: 1, par: 360, fog: true, map: {
+      b: [['hub',100,500,'you',25],['hub',900,500,'rusher',25],['hub',900,100,'hunter',20],['hub',100,100,'expander',20],['hub',530,300,'balanced',33],['village',780,100,'neutral',10],['village',900,200,'neutral',10],['fort',900,300,'neutral',18],['fort',650,100,'neutral',18],['fort',400,100,'neutral',18],['fort',100,300,'neutral',18],['village',230,100,'neutral',10],['village',100,200,'neutral',10],['village',900,400,'neutral',10],['village',800,510,'neutral',10],['village',200,500,'neutral',10],['village',100,400,'neutral',10],['fort',400,500,'neutral',18],['fort',650,500,'neutral',18],['village',530,220,'neutral',10],['village',530,380,'neutral',10],['fort',730,300,'neutral',16],['fort',280,300,'neutral',16],['fort',200,400,'neutral',18],['fort',800,400,'neutral',18],['fort',780,200,'neutral',18],['fort',200,200,'neutral',18],['barracks',400,200,'neutral',16],['barracks',400,400,'neutral',16],['barracks',650,400,'neutral',16],['barracks',650,200,'neutral',16]],
+      r: [[26,12],[16,23],[23,15],[23,0],[26,3],[11,26],[23,22],[26,22],[14,24],[13,24],[24,1],[6,25],[25,5],[2,25],[25,21],[21,24],[29,20],[20,28],[19,27],[30,19],[19,4],[4,20],[21,29],[30,21,'o'],[27,22],[28,22,'o'],[28,17,'o'],[29,18,'m'],[30,8,'o'],[27,9,'m'],[0,16],[15,0],[15,17],[17,18],[18,14],[14,1],[1,13],[13,7],[7,6],[6,2],[2,5],[5,8],[8,9],[9,11],[11,3],[3,12],[12,10],[10,16]] },
+    tip: 'Fog, four rivals and a castle in the middle. Its barracks roads run one way only.' },
 ];
+LEVELS.forEach(L => {                    // unpack hand-made maps into the editor's level format
+  if (!L.map) return;
+  const m = L.map;
+  L.map = DomLevel.validate({ name: L.name, par: L.par, ai: L.ai, fog: !!L.fog, river: !!L.river,
+    buildings: m.b.map(([type, x, y, owner, troops, lvl]) => ({ type, x, y, owner, troops, lvl: lvl || 0 })),
+    roads: m.r.map(([a, b, f = '']) => ({ a, b, mud: f.includes('m'), oneway: f.includes('o') })) }).level;
+  L.foes = [...new Set(L.map.buildings.map(b => b.owner).filter(o => PERS[o]))];
+});
 const UPGRADES_FROM = 1;                 // upgrades (yours and the AI's) unlock on this level index and stay on for every later one
 LEVELS.forEach((L, i) => L.canUpgrade = i >= UPGRADES_FROM);
 
@@ -378,6 +399,7 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v === null
 let G = null, speed = 1, paused = false, frac = 0.5;
 let sel = [], drag = null, hover = null, mouse = { x: 0, y: 0 };
 let spaceHeld = false, spaceUsed = false; // desktop: Space pauses when tapped, and turns a drag into forwarding when held
+let shiftHeld = false;                    // desktop: Shift held while dragging also turns the drag into forwarding
 let lastTap = null;                       // last plain click/tap: a second press right after it, then a drag, sends from everywhere
 let inspect = null, camY = 0;            // touch: building shown in the bottom drawer, and how far the map is slid up to keep it in view
 let unlocked = parseInt(load('dom_unlocked', '0'), 10) || 0;
@@ -497,6 +519,7 @@ function makeNode(type, x, y, owner, troops) {
 }
 const riverX = y => LW / 2 + Math.sin(y / 95) * 28;     // river course, in landscape coordinates
 function genLevel(li) {
+  if (LEVELS[li].map) return buildMap(LEVELS[li].map, LEVELS[li], li);
   const L = LEVELS[li], rnd = mulberry(li * 7919 + 13), mix = Object.entries(L.mix || {});
   const lv = Math.min(li, 9);                            // neutral garrisons stop growing after level 10
   const nodes = [];
@@ -615,27 +638,77 @@ function linkRoads(nodes, out) {
 }
 
 /* ============ custom levels (made in editor.html, format in level-format.js) ============ */
-/* builds a game state from a validated custom level; your main castle becomes node 0 */
-function buildCustom(C) {
+/* Road junctions (T crossings, bends) are not nodes in the game. Every pair of buildings joined through a cluster
+   of junctions gets one ordinary edge whose `via` lists the junction points to march past (in a -> b order), so
+   routing, the AI and markets see plain neighbours. G.roads keeps the real road pieces for drawing. */
+function junctionEdges(C, at, joints) {
+  const isJ = i => C.buildings[i].type === 'junction', pt = i => at.get(i) || joints.get(i);
+  const out = C.buildings.map(() => []);           // directed arcs [to, cost]
+  for (const r of C.roads) {
+    const c = dist(pt(r.a), pt(r.b)) / (r.mud ? MUD_SPEED : 1);
+    out[r.a].push([r.b, c]); if (!r.oneway) out[r.b].push([r.a, c]);
+  }
+  const best = new Map();                           // "s:t" -> { cost, via } over junctions only
+  C.buildings.forEach((b, s) => {
+    if (isJ(s)) return;
+    const D = new Map([[s, 0]]), prev = new Map(), done = new Set();
+    for (;;) {
+      let u = null;
+      for (const [n, d] of D) if (!done.has(n) && (u === null || d < D.get(u))) u = n;
+      if (u === null) break;
+      done.add(u);
+      if (u !== s && !isJ(u)) continue;             // reached a building: stop there
+      for (const [v, c] of out[u]) if (!(u === s && !isJ(v)) && (!D.has(v) || D.get(u) + c < D.get(v))) { D.set(v, D.get(u) + c); prev.set(v, u); }
+    }
+    for (const [t, cost] of D) if (t !== s && !isJ(t)) {
+      const via = [];
+      for (let n = prev.get(t); n !== s; n = prev.get(n)) via.unshift(joints.get(n));
+      best.set(s + ':' + t, { cost, via });
+    }
+  });
+  const edges = [], seen = new Set();
+  for (const [k, f] of best) {
+    const [s, t] = k.split(':').map(Number), pair = Math.min(s, t) + ':' + Math.max(s, t);
+    if (seen.has(pair)) continue; seen.add(pair);
+    const back = best.get(t + ':' + s);
+    edges.push({ a: at.get(s), b: at.get(t), mud: false, one: !back, bridge: false, via: f.via, cost: f.cost });
+  }
+  return edges;
+}
+/* builds a game state from a validated custom level (or a hand-made story map); your main castle becomes node 0 */
+function buildMap(C, L, li) {
   const owners = { neutral: 0, you: 1 };
   for (const k in PERS) owners[k] = PERS[k].owner;
-  const order = C.buildings.map((b, i) => i);
+  const order = C.buildings.map((b, i) => i).filter(i => C.buildings[i].type !== 'junction');
   const home = C.buildings.findIndex(b => b.owner === 'you' && b.type === 'hub');
   const first = home >= 0 ? home : C.buildings.findIndex(b => b.owner === 'you');
   order.splice(order.indexOf(first), 1); order.unshift(first);
   const nodes = order.map(i => { const b = C.buildings[i], n = makeNode(b.type, b.x, b.y, owners[b.owner], b.troops); n.lvl = b.lvl; return n; });
   const at = new Map(order.map((src, i) => [src, nodes[i]]));
   nodes.forEach((n, i) => n.id = i);
-  const foes = [...new Set(C.buildings.map(b => b.owner).filter(o => PERS[o]))];
+  const joints = new Map();
+  C.buildings.forEach((b, i) => { if (b.type === 'junction') joints.set(i, { x: b.x, y: b.y }); });
+  const pt = i => at.get(i) || joints.get(i);
   const cross = (a, b) => C.river && (a.x < riverX(a.y)) !== (b.x < riverX(b.y));
-  const edges = C.roads.map(r => { const a = at.get(r.a), b = at.get(r.b); return { a, b, mud: r.mud, one: r.oneway, bridge: cross(a, b) }; });
+  const roads = C.roads.map(r => { const a = pt(r.a), b = pt(r.b); return { a, b, mud: r.mud, one: r.oneway, bridge: cross(a, b) }; });
+  const edges = roads.filter((e, k) => at.has(C.roads[k].a) && at.has(C.roads[k].b));
+  const linked = new Set(edges.map(e => Math.min(e.a.id, e.b.id) + ':' + Math.max(e.a.id, e.b.id)));
+  if (joints.size) for (const e of junctionEdges(C, at, joints)) {
+    if (!linked.has(Math.min(e.a.id, e.b.id) + ':' + Math.max(e.a.id, e.b.id))) edges.push(e);   // a direct road wins
+  }
   linkRoads(nodes, edges);
-  const L = { name: C.name, tip: C.tip, par: C.par, ai: C.ai, fog: C.fog, canUpgrade: C.upgrades, foes, custom: true };
   const ai = {};
-  foes.forEach((p, i) => ai[PERS[p].owner] = { t: 1.5 + i * 0.7, p });
+  L.foes.forEach((p, i) => ai[PERS[p].owner] = { t: 1.5 + i * 0.7, p });
   const river = C.river ? Array.from({ length: 81 }, (_, i) => { const y = -700 + i * 25; return { x: riverX(y), y }; }) : null;
-  return { nodes, edges, river, squads: [], parts: [], rings: [], shots: [], li: -1, L, ai, over: false, time: 0, lost: 0,
-    mod: { speed: 1, def: 0, prod: 1, cost: 1 }, perk: null, custom: C };
+  return { nodes, edges, roads: joints.size ? roads : null, joints: [...joints.values()], river, squads: [], parts: [], rings: [], shots: [], li, L, ai,
+    over: false, time: 0, lost: 0, mod: { speed: 1, def: 0, prod: 1, cost: 1 }, perk: null };
+}
+const mapFoes = C => [...new Set(C.buildings.map(b => b.owner).filter(o => PERS[o]))];
+function buildCustom(C) {
+  const L = { name: C.name, tip: C.tip, par: C.par, ai: C.ai, fog: C.fog, canUpgrade: C.upgrades, foes: mapFoes(C), custom: true };
+  const g = buildMap(C, L, -1);
+  g.custom = C;
+  return g;
 }
 let fromEditor = false;                  // the level being played came from the editor's Play test button
 function startCustom(C, test) {
@@ -682,18 +755,32 @@ function findPath(from, to) {
     done.add(u);
     if (u === to) break;
     if (u !== from && u.owner !== from.owner) continue;          // can't pass through non-owned nodes
-    for (const v of u.adj) { const nd = D.get(u) + dist(u, v) / (u.way.get(v).mud ? MUD_SPEED : 1) / (u.type === 'barracks' ? BARRACKS_SPEED : 1); if (!D.has(v) || nd < D.get(v)) { D.set(v, nd); prev.set(v, u); } }
+    for (const v of u.adj) { const nd = D.get(u) + roadCost(u.way.get(v)) / (u.type === 'barracks' ? BARRACKS_SPEED : 1); if (!D.has(v) || nd < D.get(v)) { D.set(v, nd); prev.set(v, u); } }
   }
   if (!done.has(to)) return null;
   const path = [];
   for (let n = to; n !== from; n = prev.get(n)) path.unshift(n);
   return path;
 }
+/* a road's length, with mud counting double; roads through junctions know their own */
+const roadCost = e => e.cost != null ? e.cost : dist(e.a, e.b) / (e.mud ? MUD_SPEED : 1);
+/* the junction points a road from a to b passes, in marching order */
+const viaPts = (a, b) => { const e = a.way.get(b); return !e.via || !e.via.length ? [] : e.a === a ? e.via : [...e.via].reverse(); };
+/* every point a march from `from` along `path` passes, for drawing routes */
+function routePts(from, path) { const pts = [from]; let p = from; for (const n of path) { pts.push(...viaPts(p, n), n); p = n; } return pts; }
 /* seconds to march one road: mud slows, leaving a barracks you hold speeds up */
 function legTime(a, b, owner) {
-  const k = (a.way.get(b).mud ? MUD_SPEED : 1) * (a.type === 'barracks' && a.owner === owner ? BARRACKS_SPEED : 1) * (owner === 1 ? G.mod.speed : 1);
-  return Math.max(0.3, dist(a, b) / (SPEED * k));
+  const k = (a.type === 'barracks' && a.owner === owner ? BARRACKS_SPEED : 1) * (owner === 1 ? G.mod.speed : 1);
+  return Math.max(0.3, roadCost(a.way.get(b)) / (SPEED * k));
 }
+/* a squad sets off along the road a -> b, walking it piece by piece when it bends through junctions */
+function startLeg(s, a, b) {
+  const hops = [...viaPts(a, b), b];
+  let len = 0, p = a; for (const q of hops) { len += dist(p, q); p = q; }
+  s.from = a; s.target = b; s.hops = hops; s.pace = legTime(a, b, s.owner) / Math.max(1, len);
+  s.x0 = a.x; s.y0 = a.y; nextHop(s);
+}
+function nextHop(s) { const q = s.hops.shift(); s.x1 = q.x; s.y1 = q.y; s.t = 0; s.dur = Math.max(0.02, Math.hypot(q.x - s.x0, q.y - s.y0) * s.pace); }
 function sendAmount(from, to, amt, quiet) {
   amt = Math.min(Math.floor(amt), from.troops);
   if (amt < 1) return false;
@@ -701,8 +788,9 @@ function sendAmount(from, to, amt, quiet) {
   if (!path) return false;                                       // no route
   from.troops -= amt;
   if (from.troops === 0) from.dmg = 0;
-  const first = path[0];
-  G.squads.push({ owner: from.owner, n: amt, x0: from.x, y0: from.y, x1: first.x, y1: first.y, t: 0, dur: legTime(from, first, from.owner), from, target: first, route: path, i: 0 });
+  const s = { owner: from.owner, n: amt, route: path, i: 0 };
+  startLeg(s, from, path[0]);
+  G.squads.push(s);
   if (from.owner === 1 && !quiet) sfx('send');
   return true;
 }
@@ -858,10 +946,9 @@ function update(dt) {
     const s = G.squads[i]; s.t += dt / s.dur;
     if (s.t >= 1) {
       const nd = s.target;
-      if (s.route && s.i < s.route.length - 1 && nd.owner === s.owner) {   // pass through own node, continue along route
-        const nx = s.route[++s.i];
-        s.x0 = nd.x; s.y0 = nd.y; s.x1 = nx.x; s.y1 = nx.y; s.from = nd; s.target = nx; s.t = 0; s.dur = legTime(nd, nx, s.owner);
-      } else { arrive(s); G.squads.splice(i, 1); }
+      if (s.hops.length) { s.x0 = s.x1; s.y0 = s.y1; nextHop(s); }       // round the bend at a road junction
+      else if (s.route && s.i < s.route.length - 1 && nd.owner === s.owner) startLeg(s, nd, s.route[++s.i]);   // pass through own node, continue along route
+      else { arrive(s); G.squads.splice(i, 1); }
     }
   }
   for (const f in G.ai) { const a = G.ai[f]; a.t -= dt; if (a.t <= 0) { a.t = (3.0 - 1.9 * G.L.ai) * D().interval * PERS[a.p].interval + Math.random() * 0.6; aiThink(+f); } }
@@ -1244,7 +1331,7 @@ function buildTerrain(g, m) {
   }
   const nearRiver = p => g.river && g.river.some(q => dist(p, q) < 38);
   // dirt roads + plazas
-  const edges = g.edges.map(e => [e.a, e.b]);
+  const roads = g.roads || g.edges, edges = roads.map(e => [e.a, e.b]);
   const road = (wd, col) => { x.strokeStyle = col; x.lineWidth = wd; for (const [a, b] of edges) { x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); } };
   const plaza = (pad, col) => { x.fillStyle = col; for (const n of g.nodes) { x.beginPath(); x.ellipse(n.x, n.y + 4, (TYPES[n.type].r + pad) * UI, (TYPES[n.type].r + pad) * UI * 0.62, 0, 0, 6.283); x.fill(); } };
   road(17, '#a98552'); plaza(6, '#a98552');
@@ -1257,7 +1344,8 @@ function buildTerrain(g, m) {
       x.fillRect(a.x + (b.x - a.x) * k - (b.y - a.y) / d * o, a.y + (b.y - a.y) * k + (b.x - a.x) / d * o, 2, 2);
     }
   }
-  for (const e of g.edges) {                        // mud, bridges and one-way arrows
+  for (const j of g.joints || []) { x.fillStyle = '#d8b77c'; x.beginPath(); x.arc(j.x, j.y, 8, 0, 6.283); x.fill(); }   // junctions
+  for (const e of roads) {                          // mud, bridges and one-way arrows
     const { a, b } = e, d = dist(a, b), ux = (b.x - a.x) / d, uy = (b.y - a.y) / d;
     if (e.mud) {
       x.strokeStyle = '#6e4f2e'; x.lineWidth = 13; x.beginPath(); x.moveTo(a.x + ux * 34, a.y + uy * 34); x.lineTo(b.x - ux * 34, b.y - uy * 34); x.stroke();
@@ -1315,7 +1403,7 @@ function orient() {
   if (p !== G.portrait) {
     const f = p ? (x, y) => [y, LW - x] : (x, y) => [LW - y, x];
     const mv = o => { [o.x, o.y] = f(o.x, o.y); };
-    G.nodes.forEach(mv); G.rings.forEach(mv); if (G.river) G.river.forEach(mv); G.shots = [];
+    G.nodes.forEach(mv); G.rings.forEach(mv); (G.joints || []).forEach(mv); if (G.river) G.river.forEach(mv); G.shots = [];
     G.parts.forEach(o => { mv(o); [o.vx, o.vy] = p ? [o.vy, -o.vx] : [-o.vy, o.vx]; });
     for (const q of G.squads) { [q.x0, q.y0] = f(q.x0, q.y0); [q.x1, q.y1] = f(q.x1, q.y1); }
     G.portrait = p; [W, H] = p ? [LH, LW] : [LW, LH]; G.terrain = null;
@@ -1371,7 +1459,7 @@ function banner(text, x, y, size, color) {
 }
 /* a standing supply line: chevrons marching along the route towards the target */
 function drawFunnel(n) {
-  const path = findPath(n, n.funnel), pts = [n, ...(path || [n.funnel])];
+  const path = findPath(n, n.funnel), pts = path ? routePts(n, path) : [n, n.funnel];
   const line = (wd, col) => { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); };
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   if (!path) { ctx.globalAlpha = 0.45; ctx.setLineDash([4, 10]); }       // cut off: waiting for a route
@@ -1407,12 +1495,14 @@ function draw() {
   // roads: tinted in the owner's colour when both ends share an owner; highlighted around the selection
   ctx.lineCap = 'round';
   const seen = G.seen = vision(), hid = n => seen && !seen.has(n);
-  for (const { a: n, b: m } of G.edges) {
-    const hot = sel.includes(n) || sel.includes(m);
-    if (hot) { ctx.strokeStyle = '#ffffff70'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke(); }
+  const poly = e => { ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); for (const p of e.via || []) ctx.lineTo(p.x, p.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke(); };
+  ctx.lineJoin = 'round';
+  for (const e of G.edges) {
+    const { a: n, b: m } = e, hot = sel.includes(n) || sel.includes(m);
+    if (hot) { ctx.strokeStyle = '#ffffff70'; ctx.lineWidth = 11; poly(e); }
     if (n.owner && n.owner === m.owner && !(hid(n) || hid(m))) {
       ctx.strokeStyle = COL[n.owner] + 'b0'; ctx.lineWidth = 4; ctx.setLineDash([12, 8]);
-      ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(m.x, m.y); ctx.stroke(); ctx.setLineDash([]);
+      poly(e); ctx.setLineDash([]);
     }
   }
   // everything reachable from the selection: your connected network (pale) and the enemy/neutral nodes on its border (gold)
@@ -1441,7 +1531,7 @@ function draw() {
       if (!path) continue;
       for (const [wd, col] of [[9, OUTLINE + '70'], [5, dragCol]]) {
         ctx.strokeStyle = col; ctx.lineWidth = wd;
-        ctx.beginPath(); ctx.moveTo(f.x, f.y); for (const p of path) ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(f.x, f.y); for (const p of routePts(f, path)) ctx.lineTo(p.x, p.y); ctx.stroke();
       }
     }
   }
@@ -1574,7 +1664,7 @@ function sendFromSel(froms, to) {
   if (!any) { G.note = { t: 1.6, text: 'No route — you need a chain of your own nodes leading there' }; sfx('deny'); }
   return any;
 }
-const forwarding = () => !!drag && !drag.rally && (drag.forward || spaceHeld);
+const forwarding = () => !!drag && !drag.rally && (drag.forward || spaceHeld || shiftHeld);
 /* double-click / double-tap drag: every building you own that has troops and a route to the target */
 const DOUBLE_MS = 350, DOUBLE_PX = 30;
 const rallySources = to => G.nodes.filter(n => n.owner === 1 && n !== to && n.troops >= 1 && (!to || findPath(n, to)));
@@ -1734,7 +1824,9 @@ window.addEventListener('keyup', e => {     // pause on release, unless Space wa
   e.preventDefault(); spaceHeld = false;
   if (!spaceUsed && !modal()) togglePause();
 });
-window.addEventListener('blur', () => spaceHeld = false);
+window.addEventListener('blur', () => spaceHeld = shiftHeld = false);
+addEventListener('keydown', e => { if (e.key === 'Shift') shiftHeld = true; }, true);
+addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; }, true);
 
 /* Android: some installed apps leave a blank strip beside the camera cutout even in "fullscreen" display mode.
    Asking for real fullscreen draws into it (with viewport-fit=cover). Browsers only allow that from a tap, and

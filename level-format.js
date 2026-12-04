@@ -12,10 +12,12 @@
      "buildings": [ { "type": "hub", "x": 110, "y": 310, "owner": "you", "troops": 25, "lvl": 0 }, ... ],
      "roads": [ { "a": 0, "b": 1, "mud": false, "oneway": false }, ... ]   // a / b = building indexes; one-way runs a -> b
    }
+   A "junction" is not a building: it is a point where roads meet (T crossings, bends). Troops march straight
+   through it whoever they belong to; its owner, troops and level are ignored.
    Map is 1000 x 620. Owners: "neutral", "you", or an enemy personality (each always plays its own color). */
 const DomLevel = (() => {
   const W = 1000, H = 620;
-  const TYPES = ['hub', 'village', 'fort', 'barracks', 'watch', 'market'];
+  const TYPES = ['hub', 'village', 'fort', 'barracks', 'watch', 'market', 'junction'];
   const OWNERS = ['neutral', 'you', 'rusher', 'turtle', 'expander', 'hunter', 'balanced'];
   const KEY = 'dom_custom_levels', TEST = 'dom_custom_test';
   const num = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
@@ -39,10 +41,10 @@ const DomLevel = (() => {
     const remap = new Map();
     raw.buildings.forEach((b, i) => {
       if (!b || !TYPES.includes(b.type)) { warnings.push(`Building ${i + 1}: unknown type, skipped`); return; }
-      const owner = OWNERS.includes(b.owner) ? b.owner : 'neutral';
+      const j = b.type === 'junction', owner = !j && OWNERS.includes(b.owner) ? b.owner : 'neutral';
       remap.set(i, L.buildings.length);
-      L.buildings.push({ type: b.type, x: Math.round(num(b.x, 30, W - 30, W / 2)), y: Math.round(num(b.y, 30, H - 30, H / 2)),
-        owner, troops: Math.round(num(b.troops, 0, 999, 10)), lvl: Math.round(num(b.lvl, 0, 3, 0)) });
+      L.buildings.push({ type: b.type, x: Math.round(num(b.x, 15, W - 15, W / 2)), y: Math.round(num(b.y, 15, H - 15, H / 2)),
+        owner, troops: j ? 0 : Math.round(num(b.troops, 0, 999, 10)), lvl: j ? 0 : Math.round(num(b.lvl, 0, 3, 0)) });
     });
     const seen = new Set();
     (Array.isArray(raw.roads) ? raw.roads : []).forEach(r => {
@@ -54,7 +56,10 @@ const DomLevel = (() => {
     const B = L.buildings;
     if (!B.some(b => b.owner === 'you')) errors.push('You need at least one building of your own (owner "You")');
     if (!B.some(b => OWNERS.indexOf(b.owner) > 1)) errors.push('Add at least one enemy building');
-    if (B.length > 60) errors.push('Too many buildings (max 60)');
+    if (B.filter(b => b.type !== 'junction').length > 60) errors.push('Too many buildings (max 60)');
+    if (B.filter(b => b.type === 'junction').length > 120) errors.push('Too many road junctions (max 120)');
+    const deg = B.map(() => 0); L.roads.forEach(r => { deg[r.a]++; deg[r.b]++; });
+    if (B.some((b, i) => b.type === 'junction' && deg[i] < 2)) warnings.push('A road junction leads nowhere (it needs at least 2 roads)');
     if (B.length > 1) {
       const adj = B.map(() => []), radj = B.map(() => []);
       L.roads.forEach(r => { adj[r.a].push(r.b); radj[r.b].push(r.a); if (!r.oneway) { adj[r.b].push(r.a); radj[r.a].push(r.b); } });
