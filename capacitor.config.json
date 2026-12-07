@@ -1,0 +1,8 @@
+{
+  "appId": "com.st.domination",
+  "appName": "Domination",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#4a7337"
+  }
+}

@@ -6,8 +6,7 @@
 <meta name="theme-color" content="#4a7337">
 <link rel="icon" href="icon-192.png">
 <title>Domination · Level Editor</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>@font-face{font-family:'Nunito';font-style:normal;font-weight:600 900;font-display:swap;src:url(fonts/nunito-latin.woff2) format('woff2')}</style>
 <style>
   :root{--bg:#4a7337;--panel:#f7eed9;--panel2:#efe2c3;--line:#c9b089;--ink:#3a2e24;--dim:#80705c;--blue:#3d8bfd;--blue2:#2260c4;--red:#e5484d;--gold:#f0b429}
   *{box-sizing:border-box}
@@ -600,6 +599,11 @@ addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.fil
   paintPalette(); setTool('build'); setSnap(true); syncFields(); paintSel(); check(); paintMine(); resize();
   if (edit) history.replaceState(null, '', 'editor.html');
 })();
+// Android app: back returns to the game (the draft is saved as you edit)
+if (DomLevel.NATIVE) Capacitor.Plugins.App.addListener('backButton', () => {
+  if ($('dlg').style.display && $('dlg').style.display !== 'none') return void ($('dlg').style.display = 'none');
+  location.href = 'index.html';
+});
 </script>
 </body>
 </html>

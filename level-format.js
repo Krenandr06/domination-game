@@ -75,20 +75,29 @@ const DomLevel = (() => {
   /* save under its name, replacing a level with the same name */
   function put(L) { const a = list().filter(o => o.name !== L.name); a.unshift(L); return store(a); }
   function remove(name) { store(list().filter(o => o.name !== name)); }
+  /* the Android app (Capacitor) can't download files, so there it writes a temp file and opens the share sheet */
+  const NATIVE = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
   function download(L) {
-    const blob = new Blob([JSON.stringify(L, null, 1)], { type: 'application/json' });
+    const text = JSON.stringify(L, null, 1);
+    const file = (L.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'level') + '.domlevel.json';
+    if (NATIVE) {
+      const { Filesystem, Share } = Capacitor.Plugins;
+      return Filesystem.writeFile({ path: file, data: text, directory: 'CACHE', encoding: 'utf8' })
+        .then(r => Share.share({ title: L.name, files: [r.uri] }))
+        .catch(e => { if (!/cancel/i.test(e && e.message)) alert('Could not share the level: ' + (e && e.message || e)); });
+    }
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = (L.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') || 'level') + '.domlevel.json';
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = file;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   /* opens a file picker; calls back with the file's text */
   function pick(cb) {
     const i = document.createElement('input');
-    i.type = 'file'; i.accept = '.json,application/json';
+    i.type = 'file'; if (!NATIVE) i.accept = '.json,application/json';   // Android often labels shared .json files as plain text or binary
     i.onchange = () => { const f = i.files[0]; if (f) f.text().then(cb); };
     i.click();
   }
-  return { W, H, TYPES, OWNERS, KEY, TEST, validate, list, put, remove, download, pick, riverX };
+  return { W, H, TYPES, OWNERS, KEY, TEST, NATIVE, validate, list, put, remove, download, pick, riverX };
 })();

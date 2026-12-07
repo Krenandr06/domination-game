@@ -12,8 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Domination</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>@font-face{font-family:'Nunito';font-style:normal;font-weight:600 900;font-display:swap;src:url(fonts/nunito-latin.woff2) format('woff2')}</style>
 <style>
   :root{--bg:#4a7337;--panel:#f7eed9;--panel2:#efe2c3;--line:#c9b089;--ink:#3a2e24;--dim:#80705c;--blue:#3d8bfd;--blue2:#2260c4;--red:#e5484d;--gold:#f0b429;
     --sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
@@ -1866,7 +1865,7 @@ addEventListener('keyup', e => { if (e.key === 'Shift') shiftHeld = false; }, tr
 /* Android: some installed apps leave a blank strip beside the camera cutout even in "fullscreen" display mode.
    Asking for real fullscreen draws into it (with viewport-fit=cover). Browsers only allow that from a tap, and
    leave it again when you switch apps or swipe back, so every tap re-checks. Installed app only, never a browser tab. */
-if (/Android/i.test(navigator.userAgent)) document.addEventListener('pointerup', () => {
+if (/Android/i.test(navigator.userAgent) && !DomLevel.NATIVE) document.addEventListener('pointerup', () => {   // the Android app is fullscreen natively
   const el = document.documentElement;
   if (document.fullscreenElement || !el.requestFullscreen || !matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) return;
   el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
@@ -1959,7 +1958,24 @@ addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.fil
 const testLevel = new URLSearchParams(location.search).get('play') === 'test' && DomLevel.validate(load(DomLevel.TEST, '')).level;
 if (testLevel) { history.replaceState(null, '', location.pathname); startCustom(testLevel, true); }
 else { startLevel(Math.min(unlocked, LEVELS.length - 1)); showMenu(); }
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !DomLevel.NATIVE) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* Android app: the system back button steps out one layer at a time (panel, then menu), and from the menu it
+   sends the app to the background instead of closing it. Leaving the app mid-level pauses the game. */
+if (DomLevel.NATIVE) {
+  const { App } = Capacitor.Plugins;
+  App.addListener('backButton', () => {
+    if ($('settings').classList.contains('open')) return $('settings').classList.remove('open');
+    if (inspect) return inspectNode(null);
+    if ($('menu').style.display === 'block') {
+      if (!$('how').hidden) return void ($('how').hidden = true);
+      if (!$('shop').hidden) return setShop(false);
+      return App.minimizeApp();
+    }
+    showMenu();
+  });
+  App.addListener('pause', () => { if (G && !G.over && !modal()) setPaused(true); });
+}
 window.__dbg = () => ({ G, startLevel }); // handy for poking at state from the console
 requestAnimationFrame(frame);
 </script>
