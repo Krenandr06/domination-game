@@ -169,12 +169,15 @@
   .label button:disabled{background:var(--panel2);border-color:var(--line)}
   .ware.locked .stand canvas{filter:grayscale(1) brightness(.55)}
   @media (max-width:560px){
-    .shelf{grid-template-columns:1fr}
-    .ware{flex-direction:row;align-items:stretch;padding-top:8px;border-bottom:8px solid #8a5a32;box-shadow:0 3px 0 #62391c}
-    .stand{align-self:stretch;width:86px;flex:none;height:auto;border:none;box-shadow:none;margin:0;padding-bottom:8px}
-    .label{margin-left:0}
+    .shelf{grid-template-columns:1fr;row-gap:0}
+    .ware{flex-direction:row;align-items:stretch;border-bottom:7px solid #8a5a32;box-shadow:0 3px 0 #62391c;padding:6px 0 0}
+    .ware:not(:last-child){margin-bottom:3px}
+    .stand{width:60px;flex:none;height:auto;border:none;box-shadow:none;margin:0;padding-bottom:2px}
+    .stand canvas{width:48px;height:40px}
+    .label{display:grid;grid-template-columns:auto 1fr;justify-items:start;align-content:center;align-items:center;column-gap:8px;margin:0 6px 6px 0;padding:6px 8px;text-align:left}
+    .label small{grid-column:1/-1}
+    .label button{grid-column:1/-1;justify-self:end;min-height:36px;margin-top:2px;white-space:nowrap}
   }
-  .tiers{color:#d89410}
   button.danger{color:#a8262b;border-color:#e5484d}
   button.danger:hover:not(:disabled){background:#fff0f0}
   .lvl .cx{position:absolute;top:6px;right:6px;display:flex;gap:2px}
@@ -229,6 +232,7 @@
       <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Shift</kbd> or <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). To stop, click the building and press the cyan <b>✕ Stop</b> button or <kbd>X</kbd>. Forwarding pauses while under attack.</li>
       <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
+      <li><b>Leaving</b> mid-level is fine: the match is saved and you can resume it when you come back.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
     </ul></div>
@@ -774,9 +778,70 @@ function startCustom(C, test) {
   G = buildCustom(C);
   G.portrait = false;
   if (C.boons) applyBoons(G);            // shop purchases only: the next-level perk is kept for the campaign
-  beginLevel(MOBILE ? C.name : `Custom: ${C.name}`);
+  beginLevel(customTitle(C));
 }
 const restartLevel = () => G.custom ? startCustom(G.custom) : startLevel(G.li);
+
+const levelTitle = li => MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${LEVELS[li].name}`;
+const customTitle = C => MOBILE ? C.name : `Custom: ${C.name}`;
+
+/* ---- the match in progress is saved, so closing the app or the page doesn't lose it ---- */
+const MATCH = 'dom_match';
+const forgetMatch = () => { try { localStorage.removeItem(MATCH); } catch (e) {} };
+const testPlay = () => !!G.custom && fromEditor;   // editor play tests are throwaway: they never touch the saved match
+function saveMatch() {
+  if (!G || G.over || !G.time || testPlay()) return;
+  const id = n => n ? n.id : null, flat = (x, y) => G.portrait ? [LW - y, x] : [x, y];   // squad positions are stored landscape
+  save(MATCH, JSON.stringify({
+    li: G.li, custom: G.custom || null, sig: G.sig, time: G.time, lost: G.lost, mod: G.mod, perk: G.perk,
+    ai: Object.fromEntries(Object.entries(G.ai).map(([k, a]) => [k, a.t])),
+    nodes: G.nodes.map(n => [n.owner, n.troops, n.lvl, n.dmg, n.acc, n.bt, n.cd, n.siege, n.supply, id(n.funnel), n.ft]),
+    squads: G.squads.map(q => ({ owner: q.owner, n: q.n, i: q.i, t: q.t, dur: q.dur, pace: q.pace, share: q.share,
+      from: q.from.id, target: q.target.id, route: q.route.map(id), pickups: q.pickups ? [...q.pickups].map(id) : null,
+      hops: q.hops.length, at: [...flat(q.x0, q.y0), ...flat(q.x1, q.y1)] })),
+  }));
+}
+/* rebuilds the saved level and lays the saved state over it; false if there's nothing usable to resume */
+function resumeMatch() {
+  const m = parse(MATCH, null);
+  if (!m) return false;
+  try {
+    W = LW; H = LH;
+    const C = m.custom && DomLevel.validate(m.custom).level;
+    G = C ? buildCustom(C) : genLevel(m.li);
+    G.portrait = false; fromEditor = false;
+    beginLevel(C ? customTitle(C) : levelTitle(m.li));
+    if (G.sig !== m.sig) throw new Error('the level has changed since it was saved');
+    const at = i => G.nodes[i], turn = (x, y) => G.portrait ? [y, LW - x] : [x, y];
+    Object.assign(G, { time: m.time, lost: m.lost, mod: m.mod, perk: m.perk });
+    for (const k in m.ai) G.ai[k].t = m.ai[k];
+    m.nodes.forEach((v, i) => {
+      const n = at(i);
+      [n.owner, n.troops, n.lvl, n.dmg, n.acc, n.bt, n.cd, n.siege, n.supply] = v;
+      n.funnel = v[9] === null ? null : at(v[9]); n.ft = v[10];
+    });
+    G.squads = m.squads.map(v => {
+      const q = { owner: v.owner, n: v.n, i: v.i, t: v.t, dur: v.dur, pace: v.pace, share: v.share, from: at(v.from), target: at(v.target), route: v.route.map(at) };
+      if (v.pickups) q.pickups = new Set(v.pickups.map(at));
+      const hops = [...viaPts(q.from, q.target), q.target];
+      q.hops = hops.slice(hops.length - v.hops);
+      [q.x0, q.y0] = turn(v.at[0], v.at[1]); [q.x1, q.y1] = turn(v.at[2], v.at[3]);
+      return q;
+    });
+    G.tip.t = 0;
+    updateHud(); saveMatch();
+    return true;
+  } catch (e) { console.warn('Could not resume the saved match:', e.message); forgetMatch(); return false; }
+}
+function offerResume() {
+  setPaused(true);
+  const name = G.custom ? esc(G.L.name) : `Level ${G.li + 1}: ${G.L.name}`;
+  $('card').innerHTML = `<h1>Welcome back</h1><p><b>${name}</b> is right where you left it.</p>
+    <div class="row"><button id="rResume" class="on">Resume ▸</button><button id="rMenu">Menu &amp; shop</button></div>`;
+  $('rResume').onclick = () => { $('overlay').style.display = 'none'; setPaused(false); };
+  $('rMenu').onclick = showMenu;
+  $('overlay').style.display = 'flex';
+}
 
 function startLevel(li) {
   W = LW; H = LH;
@@ -784,12 +849,14 @@ function startLevel(li) {
   G.portrait = false;
   G.perk = career.perk;
   applyBoons(G);
-  beginLevel(MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`);
+  beginLevel(levelTitle(li));
 }
 function beginLevel(title) {
   sel = []; drag = null; spaceHeld = false; setCall(false); setPaused(false); inspectNode(null);
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
   $('lvlName').textContent = title;
+  if (!testPlay()) forgetMatch();                                     // a new level replaces the saved one
+  G.sig = G.nodes.map(n => `${n.type}:${n.x | 0},${n.y | 0}`).join();   // taken before any portrait turn
   const tip = (MOBILE && G.L.tipM) || G.L.tip;
   const who = G.L.foes.map(p => `${NAME[PERS[p].owner]}: ${PERS[p].label}`).join(' · ');
   const dots = G.L.foes.map((p, i, a) => `${COL[PERS[p].owner]} ${i / a.length * 100}% ${(i + 1) / a.length * 100}%`);
@@ -1122,6 +1189,7 @@ function checkEnd() {
 }
 function showResult(r) {
   inspectNode(null);
+  if (!testPlay()) forgetMatch();
   const win = !!r, custom = !!G.custom, last = custom || G.li >= LEVELS.length - 1, secs = Math.round(G.time);
   const detail = [`${secs}s`, `par ${G.L.par}s`, G.lost ? `${G.lost} lost` : 'none lost'];
   const stars = win ? `<div class="stars">${[1, 2, 4].map((b, i) => `<div class="${r.got & b ? 'on' : ''}"><b>★</b><small>${STAR_NAMES[i]}</small><small>${i === 0 ? detail[0] : i === 1 ? detail[1] : detail[2]}</small></div>`).join('')}</div>
@@ -1146,6 +1214,7 @@ function showResult(r) {
 const modal = () => $('overlay').style.display === 'flex' || $('menu').style.display === 'block';
 function showMenu() {
   inspectNode(null);
+  saveMatch();
   setPaused(true); $('overlay').style.display = 'none'; $('settings').classList.remove('open');
   setShop(false);
   paintMenu();
@@ -1950,6 +2019,7 @@ function toggleSettings(e) {
 function armReset(on) { resetArmed = on; $('bReset').textContent = on ? 'Tap again to erase everything' : 'Reset all save data'; }
 $('bReset').onclick = () => {            // two taps, since it can't be undone
   if (!resetArmed) return armReset(true);
+  G = null;                              // or leaving the page would save the match straight back
   try { Object.keys(localStorage).filter(k => k.startsWith('dom_')).forEach(k => localStorage.removeItem(k)); } catch (e) {}
   location.reload();
 };
@@ -2071,12 +2141,15 @@ function updateCam(dt) {
 }
 
 /* ============ main loop ============ */
-let last = performance.now(), hudT = 0;
+let last = performance.now(), hudT = 0, saveT = 0;
 function frame(now) {
   requestAnimationFrame(frame);          // schedule first so one bad frame can never freeze the game
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   try {
-    if (G && !paused && !G.over && !modal()) update(dt * speed);
+    if (G && !paused && !G.over && !modal()) {
+      update(dt * speed);
+      saveT -= dt; if (saveT <= 0) { saveT = 2; saveMatch(); }          // in case the app is killed without warning
+    }
     if (G && G.note) G.note.t -= dt;
     if (G && G.tip && !paused) G.tip.t -= dt;
     if (MOBILE) updateCam(dt);
@@ -2090,7 +2163,10 @@ addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && $('menu').style.display === 'block') f.text().then(importLevel); });
 const testLevel = new URLSearchParams(location.search).get('play') === 'test' && DomLevel.validate(load(DomLevel.TEST, '')).level;
 if (testLevel) { history.replaceState(null, '', location.pathname); startCustom(testLevel, true); }
+else if (resumeMatch()) offerResume();
 else { startLevel(Math.min(unlocked, LEVELS.length - 1)); showMenu(); }
+addEventListener('pagehide', saveMatch);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveMatch(); });
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !DomLevel.NATIVE) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* Android app: the system back button steps out one layer at a time (panel, then menu), and from the menu it
@@ -2108,7 +2184,7 @@ if (DomLevel.NATIVE) {
     }
     showMenu();
   });
-  App.addListener('pause', () => { if (G && !G.over && !modal()) setPaused(true); });
+  App.addListener('pause', () => { if (G && !G.over && !modal()) setPaused(true); saveMatch(); });
 }
 window.__dbg = () => ({ G, startLevel }); // handy for poking at state from the console
 requestAnimationFrame(frame);
