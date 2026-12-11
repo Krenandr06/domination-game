@@ -226,7 +226,7 @@
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
-      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Shift</kbd> or <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again to stop, or select it and press <kbd>X</kbd>. Forwarding pauses while under attack.</li>
+      <li class="d-only"><b>Supply lines</b> (buy them in the shop; from level 2): hold <kbd>Shift</kbd> or <kbd>Space</kbd> while dropping a drag to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). To stop, click the building and press the cyan <b>✕ Stop</b> button or <kbd>X</kbd>. Forwarding pauses while under attack.</li>
       <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
       <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
@@ -474,7 +474,7 @@ const SHOP = {
   scout:   { name: 'Scout Network',  desc: 'Choose from 4 perks after a win instead of 3', cost: [100] },
   call:    { name: "Commander's Call", desc: `Swipe from open ground through your buildings and onto a target: a war party gathers troops along the way`, cost: [200], after: 15 },
 };
-const AISLES = [['Battle commands', ['rally', 'call', 'supply']], ['Starting forces', ['troops', 'outpost', 'veteran']], ['Workshop', ['boots', 'mason', 'scout']]];
+const AISLES = [['Abilities', ['supply', 'rally', 'call']], ['Army', ['troops', 'boots', 'scout']], ['Buildings', ['outpost', 'veteran', 'mason']]];
 const shopLocked = k => !owned(k) && unlocked < (SHOP[k].after || 0);
 const PERKS = {
   march:    { name: 'Forced March', desc: 'Your troops march 30% faster', apply: g => g.mod.speed *= 1.3 },
@@ -1715,6 +1715,13 @@ function draw() {
     ctx.globalAlpha = 1;
   }
 
+  for (const b of stopButtons()) {
+    ctx.fillStyle = OUTLINE; ctx.beginPath(); ctx.roundRect(b.x - b.w / 2 - 2, b.y - b.h / 2 - 2, b.w + 4, b.h + 6, 9); ctx.fill();
+    ctx.fillStyle = b.hot ? '#8ff3ff' : FORWARD_COL; ctx.beginPath(); ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 7); ctx.fill();
+    ctx.fillStyle = OUTLINE; ctx.font = `900 ${13 * UI}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('✕ Stop', b.x, b.y + 1);
+  }
+
   // marching squads
   for (const t of G.shots) {
     ctx.strokeStyle = OUTLINE; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
@@ -1815,12 +1822,26 @@ function upButtons() {
     return b;
   });
 }
+/* desktop: a "✕ Stop" button above each selected building that is forwarding, beside its upgrade button if it has one */
+function stopButtons() {
+  if (!G || MOBILE) return [];
+  const ups = upButtons();
+  return sel.filter(n => n.owner === 1 && n.funnel).map(n => {
+    const A = ART[n.type], top = n.y + A.foot - sprite(A.spr).height * A.px;
+    const side = ups.some(u => u.n === n) ? (n.x + 90 > W ? -58 : 58) : 0;
+    const b = { n, x: n.x + side * UI, y: n.y + (top - (n.siege ? 34 : 13) - n.y) * UI, w: 56 * UI, h: 20 * UI };
+    b.hot = Math.abs(mouse.x - b.x) <= b.w / 2 + 3 && Math.abs(mouse.y - b.y) <= b.h / 2 + 3;
+    return b;
+  });
+}
 cv.addEventListener('pointerdown', e => {
   if (!G || G.over || (drag && !e.isPrimary)) return;         // extra fingers never replace the drag in progress
   const p = toWorld(e), n = nodeAt(p);
   mouse = p;
   const btn = upButtons().find(b => b.hot);
   const tap = lastTap; lastTap = null;
+  const stop = stopButtons().find(b => b.hot);
+  if (stop) { stop.n.funnel = null; G.note = { t: 1.4, text: 'Forwarding stopped', color: '#3a2e24' }; sfx('send'); drag = null; return; }
   if (btn) { if (!upgrade(btn.n)) { G.note = { t: 1.4, text: `Needs ${btn.cost + 1} troops to upgrade` }; sfx('deny'); } drag = null; return; }
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const double = e.button === 0 && !!tap && e.timeStamp - tap.t < DOUBLE_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_PX;
@@ -1840,7 +1861,7 @@ cv.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id)
 cv.addEventListener('pointermove', e => {
   if (drag && e.pointerId !== drag.id) return;
   const p = toWorld(e); mouse = p; hover = nodeAt(p);
-  cv.style.cursor = (hover && (hover.owner === 1 || sel.length)) || upButtons().some(b => b.hot) ? 'pointer' : 'default';
+  cv.style.cursor = (hover && (hover.owner === 1 || sel.length)) || upButtons().some(b => b.hot) || stopButtons().some(b => b.hot) ? 'pointer' : 'default';
   // measured on screen, so the map sliding back down (drawer closing) never counts as movement
   if (drag && !drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) > 12 * view.s) {
     drag.moved = true;
