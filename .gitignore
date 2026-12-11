@@ -1,3 +1,7 @@
 node_modules/
 www/
 .DS_Store
+.idea/
+Play Store/
+android/app/release/
+android/gradle/gradle-daemon-jvm.properties
