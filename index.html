@@ -34,7 +34,7 @@
   button:disabled{opacity:.45;cursor:not-allowed}
   button.on{background:var(--blue);border-color:var(--blue2);color:#fff}
   #wrap{flex:1;min-height:0;position:relative}
-  canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
+  #c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
   .ico{min-width:40px;padding:5px 10px;font-size:16px;line-height:1.1}
   .seg{display:inline-flex;gap:4px}
   .seg button{padding:5px 11px}
@@ -158,9 +158,22 @@
   .stars small{display:block;font-size:11px;font-weight:800}
   #overlay p.pay{color:var(--ink);font-weight:900;margin:0 0 10px}
   #overlay p.pay small{color:var(--dim);font-weight:700}
-  .item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:2px dashed var(--line)}
-  .item>div{flex:1}
-  .item button{min-width:84px;min-height:42px}
+  .aisle h3{margin:14px 0 6px;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.8px;color:var(--dim)}
+  .shelf{display:grid;grid-template-columns:repeat(3,1fr);row-gap:10px;background:repeating-linear-gradient(90deg,#b98552 0 38px,#ae7a49 38px 40px);border:3px solid #62391c;border-radius:12px;overflow:hidden}
+  .ware{display:flex;flex-direction:column;align-items:center;text-align:center}
+  .stand{align-self:stretch;display:flex;justify-content:center;align-items:flex-end;height:80px;border-bottom:10px solid #8a5a32;box-shadow:0 4px 0 #62391c,0 8px 8px rgba(0,0,0,.25);margin-bottom:12px}
+  .stand canvas{width:72px;height:60px}
+  .label{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel);border:2px solid #62391c;border-radius:10px;margin:0 6px 8px;padding:7px 8px 8px;align-self:stretch}
+  .label small{flex:1}
+  .label button{min-width:96px;min-height:40px;margin-top:4px;background:var(--gold);border-color:#c98a12}
+  .label button:disabled{background:var(--panel2);border-color:var(--line)}
+  .ware.locked .stand canvas{filter:grayscale(1) brightness(.55)}
+  @media (max-width:560px){
+    .shelf{grid-template-columns:1fr}
+    .ware{flex-direction:row;align-items:stretch;padding-top:8px;border-bottom:8px solid #8a5a32;box-shadow:0 3px 0 #62391c}
+    .stand{align-self:stretch;width:86px;flex:none;height:auto;border:none;box-shadow:none;margin:0;padding-bottom:8px}
+    .label{margin-left:0}
+  }
   .tiers{color:#d89410}
   button.danger{color:#a8262b;border-color:#e5484d}
   button.danger:hover:not(:disabled){background:#fff0f0}
@@ -168,6 +181,11 @@
   .lvl .cx a{padding:1px 5px;border-radius:6px;color:var(--dim);font-weight:900}
   .lvl .cx a:hover{background:var(--panel2);color:var(--ink)}
   small.dim{color:var(--dim);font-weight:700;grid-column:1/-1}
+  #bCall{position:absolute;z-index:4;right:calc(10px + var(--sar));bottom:calc(10px + var(--sab));display:flex;align-items:center;gap:7px;padding:6px 12px}
+  #bCall canvas{width:36px;height:30px}
+  #bCall.on canvas{filter:drop-shadow(0 0 3px #fff)}
+  .mobile #bCall{padding:6px 8px}
+  .mobile #bCall span{display:none}
   kbd{background:#fffaf0;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font:700 12px Nunito,system-ui,sans-serif;color:var(--ink)}
 </style>
 </head>
@@ -184,7 +202,7 @@
     <button id="bSet" class="ico" title="Settings">⚙</button>
   </span>
 </div>
-<div id="wrap"><canvas id="c"></canvas></div>
+<div id="wrap"><canvas id="c"></canvas><button id="bCall" title="Commander's Call (C)" hidden><canvas class="pix" data-ico="call" width="24" height="20"></canvas><span>Commander's Call</span></button></div>
 <div id="safe"></div>
 <div id="menu"><div class="mwrap">
   <canvas id="logoArt" width="140" height="44"></canvas>
@@ -204,6 +222,7 @@
       <li class="m-only"><b>Drag</b> from one of your buildings (blue roofs) to any target to send troops. The amount is set in ⚙ settings.</li>
       <li class="d-only"><b>Rally Cry</b> (buy it in the shop): <b>double-click</b> anywhere, keep the button held on the second click and drag to a target to send troops from <b>all</b> your buildings at once.</li>
       <li class="m-only"><b>Rally Cry</b> (buy it in the shop): <b>double-tap</b> anywhere, keep your finger down on the second tap and drag to a target to send troops from <b>all</b> your buildings at once.</li>
+      <li><b>Commander's Call</b> (in the shop after you beat level 15): start dragging on open ground, or press the banner button first, swipe through your buildings and let go on a target. A war party marches that way, collecting troops at each building you swiped. Let go on open ground to cancel.</li>
       <li>Troops march along the <b>roads</b> and can pass through any chain of your own buildings. The gold line previews the route.</li>
       <li class="m-only"><b>Tap</b> any building to see its troops and production. On your own buildings, press <b>Upgrade</b> to spend troops: each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
       <li class="d-only"><b>Upgrade</b>: tap the gold <b>▲</b> above a selected building to spend troops on it. Each level (up to 3) gives +50% production and +50% defense. Upgrades stay with a building when it changes hands.</li>
@@ -432,6 +451,7 @@ function load(k, d) { try { const v = localStorage.getItem(k); return v === null
 /* ============ state ============ */
 let G = null, speed = 1, paused = false, frac = 0.5;
 let sel = [], drag = null, hover = null, mouse = { x: 0, y: 0 };
+let callArmed = false;                    // the Commander's Call button is pressed: the next drag is a war party, even from a building
 let spaceHeld = false, spaceUsed = false; // desktop: Space pauses when tapped, and turns a drag into forwarding when held
 let shiftHeld = false;                    // desktop: Shift held while dragging also turns the drag into forwarding
 let lastTap = null;                       // last plain click/tap: a second press right after it, then a drag, sends from everywhere
@@ -452,7 +472,10 @@ const SHOP = {
   boots:   { name: 'Swift Boots',    desc: 'Your troops march 8% faster', cost: [40, 80, 130] },
   mason:   { name: 'Masonry',        desc: 'Your upgrades cost 10% less', cost: [40, 80, 130] },
   scout:   { name: 'Scout Network',  desc: 'Choose from 4 perks after a win instead of 3', cost: [100] },
+  call:    { name: "Commander's Call", desc: `Swipe from open ground through your buildings and onto a target: a war party gathers troops along the way`, cost: [200], after: 15 },
 };
+const AISLES = [['Battle commands', ['rally', 'call', 'supply']], ['Starting forces', ['troops', 'outpost', 'veteran']], ['Workshop', ['boots', 'mason', 'scout']]];
+const shopLocked = k => !owned(k) && unlocked < (SHOP[k].after || 0);
 const PERKS = {
   march:    { name: 'Forced March', desc: 'Your troops march 30% faster', apply: g => g.mod.speed *= 1.3 },
   walls:    { name: 'Stone Walls',  desc: '+25% defense on all your buildings', apply: g => g.mod.def += 0.25 },
@@ -764,7 +787,7 @@ function startLevel(li) {
   beginLevel(MOBILE ? `Lv ${li + 1}` : `Level ${li + 1}: ${G.L.name}`);
 }
 function beginLevel(title) {
-  sel = []; drag = null; spaceHeld = false; setPaused(false); inspectNode(null);
+  sel = []; drag = null; spaceHeld = false; setCall(false); setPaused(false); inspectNode(null);
   $('overlay').style.display = 'none'; $('menu').style.display = 'none';
   $('lvlName').textContent = title;
   const tip = (MOBILE && G.L.tipM) || G.L.tip;
@@ -827,6 +850,43 @@ function sendAmount(from, to, amt, quiet) {
   G.squads.push(s);
   if (from.owner === 1 && !quiet) sfx('send');
   return true;
+}
+/* ---- Commander's Call: one war party that marches through the swiped buildings, collecting troops, then attacks ---- */
+const share = (n, f) => n.troops >= 1 ? Math.max(1, Math.floor(n.troops * f)) : 0;
+function collect(s, n) {
+  const amt = share(n, s.share);
+  n.troops -= amt; s.n += amt;
+  if (n.troops === 0) n.dmg = 0;
+}
+/* add a building to the swipe if it's yours and the party can march there from the previous one */
+function addStop(chain, n) {
+  if (!n || n.owner !== 1 || chain.includes(n) || (chain.length && !findPath(chain[chain.length - 1], n))) return;
+  chain.push(n); sfx('send');
+}
+/* catch every building under a fast swipe, not just where the pointer events landed */
+function sweep(d, p) {
+  const steps = Math.max(1, Math.ceil(dist(d.last, p) / 8));
+  for (let i = 0; i <= steps; i++) addStop(d.chain, nodeAt({ x: d.last.x + (p.x - d.last.x) * i / steps, y: d.last.y + (p.y - d.last.y) * i / steps }));
+  d.last = p;
+}
+function warParty(chain, to) {
+  const stops = chain.filter(n => n.owner === 1 && n !== to);
+  while (stops.length && stops[0].troops < 1) stops.shift();
+  if (!stops.length) return;
+  const route = [], pickups = new Set();
+  let at = stops[0];
+  for (const next of [...stops.slice(1), to]) {
+    const leg = findPath(at, next);
+    if (!leg) continue;
+    route.push(...leg); at = next;
+    if (next !== to) pickups.add(next);
+  }
+  if (at !== to) { G.note = { t: 1.6, text: 'No route — you need a chain of your own nodes leading there' }; sfx('deny'); return; }
+  const s = { owner: 1, n: 0, route, i: 0, pickups, share: frac };
+  collect(s, stops[0]);
+  startLeg(s, stops[0], route[0]);
+  G.squads.push(s);
+  sfx('upgrade');
 }
 function upgrade(n) {
   if (!G.L.canUpgrade || n.lvl >= MAXLVL) return false;
@@ -981,7 +1041,7 @@ function update(dt) {
     if (s.t >= 1) {
       const nd = s.target;
       if (s.hops.length) { s.x0 = s.x1; s.y0 = s.y1; nextHop(s); }       // round the bend at a road junction
-      else if (s.route && s.i < s.route.length - 1 && nd.owner === s.owner) startLeg(s, nd, s.route[++s.i]);   // pass through own node, continue along route
+      else if (s.route && s.i < s.route.length - 1 && nd.owner === s.owner) { if (s.pickups && s.pickups.delete(nd)) collect(s, nd); startLeg(s, nd, s.route[++s.i]); }   // pass through own node (a war party collects there), continue
       else { arrive(s); G.squads.splice(i, 1); }
     }
   }
@@ -1111,14 +1171,16 @@ function paintMenu() {
   paintCustom();
   $('mPerks').innerHTML = perkCards();
   bindPerks($('mPerks'), paintMenu);
-  $('shopList').innerHTML = Object.entries(SHOP).map(([k, it]) => {
-    const t = owned(k), c = it.cost[t];
-    return `<div class="item"><div><b>${it.name}</b> <span class="tiers">${it.cost.map((_, i) => i < t ? '◆' : '◇').join('')}</span><small>${it.desc}</small></div>
-      <button data-buy="${k}" ${c === undefined || c > career.points ? 'disabled' : ''}>${c === undefined ? 'Owned' : `${c} pts`}</button></div>`;
-  }).join('');
+  $('shopList').innerHTML = AISLES.map(([title, keys]) => `<div class="aisle"><h3>${title}</h3><div class="shelf">${keys.map(k => {
+    const it = SHOP[k], t = owned(k), c = it.cost[t], lock = shopLocked(k);
+    return `<div class="ware${lock ? ' locked' : ''}"><div class="stand"><canvas class="pix" data-ico="${k}" width="24" height="20"></canvas></div>
+      <div class="label"><b>${it.name}</b><span class="tiers">${it.cost.map((_, i) => i < t ? '◆' : '◇').join('')}</span><small>${it.desc}</small>
+      <button data-buy="${k}" ${lock || c === undefined || c > career.points ? 'disabled' : ''}>${lock ? `🔒 Beat level ${it.after}` : c === undefined ? 'Owned' : `${c} pts`}</button></div></div>`;
+  }).join('')}</div></div>`).join('');
+  $('shopList').querySelectorAll('[data-ico]').forEach(drawIcon);
   $('shopList').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const k = b.dataset.buy, c = SHOP[k].cost[owned(k)];
-    if (c === undefined || c > career.points) return;
+    if (shopLocked(k) || c === undefined || c > career.points) return;
     career.points -= c; career.owned[k] = owned(k) + 1; saveCareer(); sfx('upgrade'); paintMenu();
   });
   $('shopPts').textContent = `${career.points} points`;
@@ -1155,6 +1217,19 @@ function hideMenu() {
   if (G && G.time === 0) return restartLevel();          // not begun yet: rebuild so new purchases and perks apply
   $('menu').style.display = 'none'; setPaused(false);
 }
+/* shop wares: [sprite, centre x, bottom y] on a 24x20 canvas */
+const ICONS = {
+  rally:   [['horn', 12, 18]],
+  call:    [['banner', 9, 20], ['soldier', 16, 20], ['soldier', 20, 17]],
+  supply:  [['cart', 12, 20]],
+  troops:  [['soldier', 12, 13], ['soldier', 7, 19], ['soldier', 17, 19]],
+  outpost: [['house', 11, 20], ['soldier', 20, 20]],
+  veteran: [['castle', 12, 20], ['pip', 20, 7]],
+  boots:   [['boot', 12, 19]],
+  mason:   [['hammer', 12, 20]],
+  scout:   [['spyglass', 12, 19]],
+};
+function drawIcon(c) { const x = c.getContext('2d'); for (const [name, cx, y] of ICONS[c.dataset.ico]) blit(x, name, 1, cx, y, 1); }
 function drawLogo() {
   const c = $('logoArt'), x = c.getContext('2d');
   x.clearRect(0, 0, c.width, c.height);
@@ -1290,6 +1365,12 @@ const SPR = {
   shield: ['ooooooo', 'offoooO', 'ofoooOO', 'oooooOO', '.ooooO.', '..ooO..', '...O...'],
   swords: ['e.....e', '.e...e.', '..e.e..', '...e...', '..e.e..', '.W...W.', 'W.....W'],
   pip: ['.o.', 'ooO', '.O.'],
+  horn: ['..........oo', '.........ooO', '.......ooooO', '.....ooooooO', 'WW.ooooooooO', 'WoooooooooOO', '.w..ooooooOO', '.w....ooooOO', '.wwwww..ooOO', '..........OO'],
+  banner: ['.y..........', '.wTTTTTTT...', '.wTTyTTTTTT.', '.wTyyyTTTTTT', '.wTTyTTTTTT.', '.wTTTTTTT...', '.wttttt.....', '.w..........', '.w..........', '.w..........', 'WWW.........'],
+  cart: ['....cCcC....', '..cccccCcC..', '..CcccCccc..', 'wwwwwwwwwwww', 'wWWWWWWWWWWw', 'wwwwwwwwwwww', '.dd......dd.', 'dggd....dggd', 'dggd....dggd', '.dd......dd.'],
+  boot: ['....cccccc..', '....wwwwww..', 'ee..wwwwww..', '....wWwwww..', 'eee.wwwwww..', '....wwwwwwww', 'ee..wwwwwwww', '....WWWWWWWW'],
+  hammer: ['..ggggggg...', '.gggggggss..', '.gggggggss..', '..sssWwss...', '.....Ww.....', '.....Ww.....', '.....Ww.....', '.....Ww.....', '.....Ww.....', '.....WW.....'],
+  spyglass: ['.........ooo', '........oeeo', '.......ooeoo', '......wwooo.', '.....wwwo...', '....wwww....', '..oowww.....', '..ooow......', 'oooo........', '.oo.........'],
 };
 const spriteCache = new Map();
 function sprite(name, owner = 0, white = false) {
@@ -1555,10 +1636,11 @@ function draw() {
   for (const n of G.nodes) if (n.owner === 1 && n.funnel) drawFunnel(n);
   // path preview for the node under the cursor (hover with a selection, or while dragging)
   const rally = !!drag && drag.moved && drag.rally;
-  const dragging = rally || (drag && drag.moved && drag.node && drag.node.owner === 1);
+  const calling = !!drag && drag.moved && drag.call;
+  const dragging = rally || (drag && !calling && drag.moved && drag.node && drag.node.owner === 1);
   const fwd = dragging && forwarding(), dragCol = fwd ? FORWARD_COL : '#ffd166';
   const pFrom = rally ? rallySources(hover) : dragging ? (sel.includes(drag.node) ? sel : [drag.node]) : sel;
-  if (hover && pFrom.length) {
+  if (!calling && hover && pFrom.length) {
     ctx.lineJoin = 'round';
     for (const f of pFrom) {
       const path = f.owner === 1 ? findPath(f, hover) : null;
@@ -1573,6 +1655,15 @@ function draw() {
     ctx.strokeStyle = fwd ? FORWARD_COL : '#ffffff'; ctx.lineWidth = fwd ? 5 : 3; ctx.setLineDash([8, 7]);
     for (const f of pFrom) { ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); }
     ctx.setLineDash([]);
+  }
+  if (calling && drag.chain.length) {
+    const c = drag.chain, end = c[c.length - 1];
+    const stroke = pts => { for (const [wd, col] of [[9, OUTLINE + '70'], [5, '#ffd166']]) { ctx.strokeStyle = col; ctx.lineWidth = wd; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); } };
+    ctx.lineJoin = 'round';
+    for (const [i, to] of [...c.slice(1), hover].entries()) { const path = to && findPath(c[i], to); if (path) stroke(routePts(c[i], path)); }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(end.x, end.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke(); ctx.setLineDash([]);
+    for (const n of c) ring(n, 12, '#ffd166', 4);
+    if (hover && !c.includes(hover)) ring(hover, 14, '#fff', 3);
   }
   const dragAmt = dragging ? pFrom.reduce((a, f) => a + (f.troops >= 1 ? Math.max(1, Math.floor(f.troops * frac)) : 0), 0) : 0;
 
@@ -1666,6 +1757,12 @@ function draw() {
     badge(label, mouse.x, mouse.y - (MOBILE ? 46 : 22), fwd ? '#12849c' : TEAM[1][1], 14);
     ctx.restore();
   }
+  if (calling) {
+    const total = drag.chain.reduce((a, n) => a + (n === hover ? 0 : share(n, frac)), 0);
+    ctx.save(); ctx.translate(mouse.x, mouse.y); ctx.scale(UI, UI); ctx.translate(-mouse.x, -mouse.y);
+    badge(drag.chain.length ? `War party → ${total}` : 'Swipe your buildings', mouse.x, mouse.y - (MOBILE ? 46 : 22), TEAM[1][1], 14);
+    ctx.restore();
+  }
   // rings & particles
   for (const r of G.rings) {
     const k = 1 - r.life / r.max, rr = r.r + 4 + k * 40;
@@ -1698,7 +1795,13 @@ function sendFromSel(froms, to) {
   if (!any) { G.note = { t: 1.6, text: 'No route — you need a chain of your own nodes leading there' }; sfx('deny'); }
   return any;
 }
-const forwarding = () => !!drag && !drag.rally && (drag.forward || spaceHeld || shiftHeld);
+function setCall(on) { callArmed = on; $('bCall').classList.toggle('on', on); }
+$('bCall').onclick = () => {
+  setCall(!callArmed);
+  if (callArmed && G) G.note = { t: 2.5, text: 'Swipe through your buildings, then onto a target', color: '#3a2e24' };
+};
+drawIcon($('bCall').firstElementChild);
+const forwarding = () => !!drag && !drag.rally && !drag.call && (drag.forward || spaceHeld || shiftHeld);
 /* double-click / double-tap drag: every building you own that has troops and a route to the target */
 const DOUBLE_MS = 350, DOUBLE_PX = 30;
 const rallySources = to => G.nodes.filter(n => n.owner === 1 && n !== to && n.troops >= 1 && (!to || findPath(n, to)));
@@ -1722,12 +1825,14 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const double = e.button === 0 && !!tap && e.timeStamp - tap.t < DOUBLE_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_PX;
   drag = { id: e.pointerId, node: n, sx: p.x, sy: p.y, moved: false, forward: false, shift: e.shiftKey || e.metaKey || e.ctrlKey,
-    cx: e.clientX, cy: e.clientY, double, rally: double && !!owned('rally') };
+    cx: e.clientX, cy: e.clientY, double, rally: double && !callArmed && !!owned('rally') };
+  drag.call = !drag.rally && e.button === 0 && !!owned('call') && (callArmed || !n);
+  if (drag.call) { drag.chain = []; drag.last = p; addStop(drag.chain, n); }
   if (spaceHeld) spaceUsed = true;
 });
 /* touch: a second finger, anywhere on screen, flips the drag between sending once and forwarding */
 document.addEventListener('pointerdown', e => {
-  if (!drag || drag.rally || e.pointerType !== 'touch' || e.isPrimary || e.pointerId === drag.id || !drag.node || drag.node.owner !== 1) return;
+  if (!drag || drag.rally || drag.call || e.pointerType !== 'touch' || e.isPrimary || e.pointerId === drag.id || !drag.node || drag.node.owner !== 1) return;
   e.preventDefault();
   drag.forward = !drag.forward; sfx('upgrade');
 }, true);
@@ -1739,8 +1844,9 @@ cv.addEventListener('pointermove', e => {
   // measured on screen, so the map sliding back down (drawer closing) never counts as movement
   if (drag && !drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) > 12 * view.s) {
     drag.moved = true;
-    if (drag.rally && inspect) inspectNode(null);
+    if ((drag.rally || drag.call) && inspect) inspectNode(null);
   }
+  if (drag && drag.call) sweep(drag, p);
 });
 cv.addEventListener('pointerup', e => {
   if (!G || !drag || e.pointerId !== drag.id) return;
@@ -1749,6 +1855,10 @@ cv.addEventListener('pointerup', e => {
   if (G.over) return;
   if (!d.moved && e.button === 0) lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
   if (d.moved && d.rally) { if (n) sendFromSel(rallySources(n), n); updateHud(); return; }
+  if (d.moved && d.call) {
+    setCall(false); sweep(d, p);
+    if (d.chain.length) { if (n) warParty(d.chain, n); updateHud(); return; }
+  }
   if (d.moved && d.double && n && !(d.node && d.node.owner === 1)) {   // the gesture, not bought yet (from your own building it's a plain drag)
     G.note = { t: 1.8, text: 'Buy Rally Cry in the shop to send from all buildings' }; sfx('deny'); updateHud(); return;
   }
@@ -1849,7 +1959,8 @@ window.addEventListener('keydown', e => {
   else if (k === 'a') selectAll();
   else if (k === 'u' || k === 'b') doUpgrade();
   else if (k === 'x') sel.forEach(n => n.funnel = null);
-  else if (k === 'escape') { sel = []; $('settings').classList.remove('open'); }
+  else if (k === 'c' && owned('call')) $('bCall').click();
+  else if (k === 'escape') { sel = []; setCall(false); if (drag && drag.call) drag = null; $('settings').classList.remove('open'); }
   else if ('1234'.includes(k) && k.length === 1) { setFrac([0.25, 0.5, 0.75, 1][+k - 1]); if (G) G.note = { t: 1.2, text: `Sending ${Math.round(frac * 100)}%`, color: '#3a2e24' }; }
 });
 
@@ -1879,6 +1990,7 @@ function updateHud() {
   for (const s of G.squads) { if (s.owner === 1) mine += s.n; else foe += s.n; }
   $('sMine').textContent = mine; $('sEnemy').textContent = G.L.fog && !G.over ? '?' : foe; $('sNodes').textContent = `${nodes}/${G.nodes.length}`;
   sel = sel.filter(n => n.owner === 1);
+  $('bCall').hidden = !owned('call') || G.over;
   if (inspect) updateDrawer();
 }
 
@@ -1967,6 +2079,7 @@ if (DomLevel.NATIVE) {
   App.addListener('backButton', () => {
     if ($('settings').classList.contains('open')) return $('settings').classList.remove('open');
     if (inspect) return inspectNode(null);
+    if (callArmed) return setCall(false);
     if ($('menu').style.display === 'block') {
       if (!$('how').hidden) return void ($('how').hidden = true);
       if (!$('shop').hidden) return setShop(false);
