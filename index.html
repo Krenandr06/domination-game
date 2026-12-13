@@ -237,7 +237,7 @@
       <li class="m-only"><b>Supply lines</b> (buy them in the shop; from level 2): while dragging, tap a <b>second finger</b> (the line turns cyan) to make a building keep forwarding its troops there. Costs 5 troops once per building. Each shop tier lets one more building forward at once (up to 3). Do it again, or tap the building and press <b>Stop</b>. Forwarding pauses while under attack.</li>
       <li><b>Towers</b> defend at 1.5x, so bring extra troops. Fights are roughly 1-for-1 with some luck. A building under attack produces troops at half speed.</li>
       <li><b>Leaving</b> mid-level is fine: the match is saved and you can resume it when you come back.</li>
-      <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Stars and wins earn <b>career points</b> for the shop.</li>
+      <li><b>Stars</b>: one for winning, one for beating the par time, one for losing no buildings. Each new star earns a third of the level's <b>career points</b> for the shop.</li>
       <li class="d-only"><kbd>Shift</kbd>-click to select several · <kbd>A</kbd> select all · <b>Right-click</b> to reinforce your own · <kbd>U</kbd> upgrade · <kbd>1</kbd>–<kbd>4</kbd> send % · <kbd>Space</kbd> pause</li>
     </ul></div>
     </div>
@@ -468,20 +468,24 @@ let unlocked = parseInt(load('dom_unlocked', '0'), 10) || 0;
 
 /* ============ career: stars, points, shop, perks ============ */
 const STAR_NAMES = ['Win the level', 'Beat the time', 'Lose no buildings'];
-const STAR_POINTS = 15;
 const DIFF_PAY = { easy: 0.75, normal: 1, hard: 1.5 };
-const clearPay = (li, k) => Math.round((10 + 2 * li) * DIFF_PAY[k]);
+const levelPoints = li => 50 + 3 * li;                                   // all three stars on a level are worth this; a star is a third (30 levels, 2 stars each ≈ 1870, buys the whole shop at 1700)
+const starPay = (li, k) => Math.round(levelPoints(li) * DIFF_PAY[k] / 3);
 const SHOP = {
   rally:   { name: 'Rally Cry',      desc: `${MOBILE ? 'Double-tap' : 'Double-click'}, then drag on the second ${MOBILE ? 'tap' : 'click'} to send troops from all your buildings`, cost: [120] },
   supply:  { name: 'Supply Lines',   desc: '+1 building that can keep forwarding its troops to a target at once (from level 2)', cost: [40, 60, 80] },
-  troops:  { name: 'Reinforcements', desc: '+6 troops in your castle at the start', cost: [30, 60, 100] },
+  troops:  { name: 'Reinforcements', desc: 'troops in your castle at the start', tiers: [6, 10, 14], unit: '+', suf: '', cost: [30, 60, 100] },
   outpost: { name: 'Outpost',        desc: 'A building next to your castle starts as yours', cost: [80, 180] },
   veteran: { name: 'Veteran Castle', desc: 'Your castle starts at level 1 (once upgrades are unlocked)', cost: [150] },
-  boots:   { name: 'Swift Boots',    desc: 'Your troops march 8% faster', cost: [40, 80, 130] },
-  mason:   { name: 'Masonry',        desc: 'Your upgrades cost 10% less', cost: [40, 80, 130] },
+  boots:   { name: 'Swift Boots',    desc: 'faster troop march speed', tiers: [8, 12, 15], unit: '+', suf: '%', cost: [40, 80, 130] },
+  mason:   { name: 'Masonry',        desc: 'cheaper building upgrades', tiers: [10, 15, 20], unit: '−', suf: '%', cost: [40, 80, 130] },
   scout:   { name: 'Scout Network',  desc: 'Choose from 4 perks after a win instead of 3', cost: [100] },
   call:    { name: "Commander's Call", desc: `Swipe from open ground through your buildings and onto a target: a war party gathers troops along the way`, cost: [200], after: 15 },
 };
+const tierVal = k => { const t = owned(k); return t ? SHOP[k].tiers[t - 1] : 0; };   // total bonus at the tier you own
+const tierText = (k, v) => `${SHOP[k].unit}${v}${SHOP[k].suf}`;
+const shopDesc = k => { const it = SHOP[k]; if (!it.tiers) return it.desc; const t = owned(k), n = it.tiers.length;
+  return `${it.tiers.map((v, i) => i === t ? `<b>${tierText(k, v)}</b>` : tierText(k, v)).join(' → ')} ${it.desc}${t >= n ? ' (max)' : t ? ` · now ${tierText(k, it.tiers[t - 1])}` : ''}`; };
 const AISLES = [['Abilities', ['supply', 'rally', 'call']], ['Army', ['troops', 'boots', 'scout']], ['Buildings', ['outpost', 'veteran', 'mason']]];
 const shopLocked = k => !owned(k) && unlocked < (SHOP[k].after || 0);
 const PERKS = {
@@ -497,11 +501,23 @@ const parse = (k, d) => { try { return JSON.parse(load(k, '')) || d; } catch (e)
 let career = parse('dom_career', null);
 if (!career) {            // first run with stars: pay out the levels already beaten
   career = { points: 0, stars: [], owned: {}, perk: null, offer: null };
-  for (let i = 0; i < unlocked; i++) { career.stars[i] = 1; career.points += clearPay(i, 'normal') + STAR_POINTS; }
+  for (let i = 0; i < unlocked; i++) { career.stars[i] = 1; career.points += starPay(i, 'normal'); }
 }
 if (!career.v) {          // Supply Lines used to be one 100-point buy: that now covers the first two tiers (40 + 60)
   if (career.owned.supply) career.owned.supply = 2;
   career.v = 2;
+}
+if (career.v < 3) {      // star payouts rebalanced and Swift Boots / Masonry / Reinforcements re-tiered
+  let back = 0, top = 0;
+  for (const k of ['boots', 'mason', 'troops']) {          // refund old purchases so they can be rebought at the new values
+    back += SHOP[k].cost.slice(0, career.owned[k] || 0).reduce((x, y) => x + y, 0); delete career.owned[k];
+  }
+  career.stars.forEach((bits, i) => {                      // top up levels already beaten to what the old formula paid
+    if (!bits) return;
+    const n = [1, 2, 4].filter(b => bits & b).length, was = 10 + 2 * i + 15 * n, now = starPay(i, 'normal') * n;
+    if (was > now) top += was - now;
+  });
+  career.points += back + top; career.v = 3;
 }
 const saveCareer = () => save('dom_career', JSON.stringify(career));
 saveCareer();
@@ -511,9 +527,9 @@ const starText = bits => [1, 2, 4].map(b => bits & b ? '★' : '☆').join('');
 
 function applyBoons(g) {
   const home = g.nodes[0];
-  home.troops += 6 * owned('troops');
-  g.mod.speed *= 1 + 0.08 * owned('boots');
-  g.mod.cost *= 1 - 0.1 * owned('mason');
+  home.troops += tierVal('troops');
+  g.mod.speed *= 1 + tierVal('boots') / 100;
+  g.mod.cost *= 1 - tierVal('mason') / 100;
   if (owned('veteran') && g.L.canUpgrade) home.lvl = 1;
   home.adj.filter(n => n.owner === 0).sort((a, b) => (a.type !== 'village') - (b.type !== 'village') || dist(home, a) - dist(home, b))
     .slice(0, owned('outpost')).forEach(n => { n.owner = 1; n.troops = 8; });
@@ -529,10 +545,10 @@ function reward() {
   const li = G.li, before = career.stars[li] || 0;
   const got = 1 | (G.time <= G.L.par ? 2 : 0) | (G.lost === 0 ? 4 : 0);
   const fresh = starCount(got & ~before), first = !(before & 1);
-  const pay = Math.round(clearPay(li, diffKey) * (first ? 1 : 0.4)), bonus = fresh * STAR_POINTS;
-  career.stars[li] = before | got; career.points += pay + bonus;
+  const each = starPay(li, diffKey), pay = fresh * each, bonus = 0;   // every new star pays a third of the level's points; replays only pay for stars not yet earned
+  career.stars[li] = before | got; career.points += pay;
   career.perk = null; career.offer = rollOffer(); saveCareer();
-  return { got, pay, bonus, fresh, first };
+  return { got, pay, bonus, fresh, first, each };
 }
 function pickPerk(k) { career.perk = k; career.offer = null; saveCareer(); }
 const perkIcon = k => `<canvas class="pix" data-ico="${k}" width="24" height="20"></canvas>`;
@@ -1201,7 +1217,7 @@ function showResult(r) {
   const win = !!r, custom = !!G.custom, last = custom || G.li >= LEVELS.length - 1, secs = Math.round(G.time);
   const detail = [`${secs}s`, `par ${G.L.par}s`, G.lost ? `${G.lost} lost` : 'none lost'];
   const stars = win ? `<div class="stars">${[1, 2, 4].map((b, i) => `<div class="${r.got & b ? 'on' : ''}"><b>★</b><small>${STAR_NAMES[i]}</small><small>${i === 0 ? detail[0] : i === 1 ? detail[1] : detail[2]}</small></div>`).join('')}</div>
-    ${custom ? '' : `<p class="pay">+${r.pay + r.bonus} career points <small>(${r.first ? 'clear' : 'replay'} ${r.pay}${r.fresh ? `, ${r.fresh} new star${r.fresh > 1 ? 's' : ''} ${r.bonus}` : ''}) · ${career.points} total</small></p>`}` : '';
+    ${custom ? '' : `<p class="pay">+${r.pay} career points <small>(${r.fresh ? `${r.fresh} new star${r.fresh > 1 ? 's' : ''} × ${r.each}` : 'no new stars'}) · ${career.points} total</small></p>`}` : '';
   const paint = () => {
     $('card').innerHTML = `<h1>${win ? (last && !custom ? 'Total Domination!' : 'Victory!') : 'Defeated'}</h1>
       <p>${win ? 'Every enemy has been wiped off the map.' : `You lost your last building after ${secs}s.`}</p>${stars}${win && !custom ? perkCards() : ''}
@@ -1251,7 +1267,7 @@ function paintMenu() {
   $('shopList').innerHTML = AISLES.map(([title, keys]) => `<div class="aisle"><h3>${title}</h3><div class="shelf">${keys.map(k => {
     const it = SHOP[k], t = owned(k), c = it.cost[t], lock = shopLocked(k);
     return `<div class="ware${lock ? ' locked' : ''}"><div class="stand"><canvas class="pix" data-ico="${k}" width="24" height="20"></canvas></div>
-      <div class="label"><b>${it.name}</b><span class="tiers">${it.cost.map((_, i) => i < t ? '◆' : '◇').join('')}</span><small>${it.desc}</small>
+      <div class="label"><b>${it.name}</b><span class="tiers">${it.cost.map((_, i) => i < t ? '◆' : '◇').join('')}</span><small>${shopDesc(k)}</small>
       <button data-buy="${k}" ${lock || c === undefined || c > career.points ? 'disabled' : ''}>${lock ? `🔒 Beat level ${it.after}` : c === undefined ? 'Owned' : `${c} pts`}</button></div></div>`;
   }).join('')}</div></div>`).join('');
   $('shopList').querySelectorAll('[data-ico]').forEach(drawIcon);
