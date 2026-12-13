@@ -507,6 +507,18 @@ if (!career.v) {          // Supply Lines used to be one 100-point buy: that now
   if (career.owned.supply) career.owned.supply = 2;
   career.v = 2;
 }
+if (career.v < 3) {      // star payouts rebalanced and Swift Boots / Masonry / Reinforcements re-tiered
+  let back = 0, top = 0;
+  for (const k of ['boots', 'mason', 'troops']) {          // refund old purchases so they can be rebought at the new values
+    back += SHOP[k].cost.slice(0, career.owned[k] || 0).reduce((x, y) => x + y, 0); delete career.owned[k];
+  }
+  career.stars.forEach((bits, i) => {                      // top up levels already beaten to what the old formula paid
+    if (!bits) return;
+    const n = [1, 2, 4].filter(b => bits & b).length, was = 10 + 2 * i + 15 * n, now = starPay(i, 'normal') * n;
+    if (was > now) top += was - now;
+  });
+  career.points += back + top; career.v = 3;
+}
 const saveCareer = () => save('dom_career', JSON.stringify(career));
 saveCareer();
 const owned = k => career.owned[k] || 0;
