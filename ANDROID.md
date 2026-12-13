@@ -37,6 +37,11 @@ cd android && ./gradlew assembleDebug     # app/build/outputs/apk/debug/app-debu
 
 The app id `com.st.domination` is permanent once the first build is uploaded.
 
+### From GitHub Actions
+**Actions > Deploy AAB to Internal Testing > Run workflow** bumps `versionCode`, builds, signs and uploads
+to the internal testing track. `versionName` is still bumped by hand. It needs these repository secrets:
+`RELEASE_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON`.
+
 ## Icons
 
 `scripts/make-android-icons.py` regenerates the launcher icons from `icon-512.png` (needs Pillow).

@@ -1,0 +1,97 @@
+name: Deploy AAB to Internal Testing
+
+on:
+  workflow_dispatch:
+    inputs:
+      status:
+        description: Release status (use draft while the app itself is still a draft in Play Console)
+        type: choice
+        options: [completed, draft]
+        default: completed
+
+# Two runs at once would claim the same versionCode.
+concurrency:
+  group: deploy-internal
+
+jobs:
+  deploy:
+    # GitHub-hosted on purpose: this repo is public, so no self-hosted runner.
+    runs-on: ubuntu-latest
+    # The versionCode bump is committed back to main.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Increment versionCode
+        run: |
+          CURRENT=$(sed -n 's/^[[:space:]]*versionCode \([0-9][0-9]*\).*/\1/p' android/app/build.gradle)
+          if [ -z "$CURRENT" ]; then
+            echo "No 'versionCode <n>' line found in android/app/build.gradle" >&2
+            exit 1
+          fi
+          NEW=$((CURRENT + 1))
+          sed -i "s/versionCode $CURRENT\$/versionCode $NEW/" android/app/build.gradle
+          echo "versionCode $CURRENT -> $NEW"
+          echo "NEW_VERSION=$NEW" >> "$GITHUB_ENV"
+
+      # Committed before building, so a number is never reused. A failed run just skips one.
+      - name: Commit the new versionCode to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bump versionCode to $NEW_VERSION [skip ci]" android/app/build.gradle
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+      - name: Build web assets and sync into the Android project
+        run: |
+          npm ci
+          npm run sync
+
+      - name: Build signed release AAB
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          # Without this check a missing secret would produce an unsigned bundle.
+          for v in RELEASE_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then echo "Missing repository secret: $v" >&2; exit 1; fi
+          done
+          export KEYSTORE_FILE="$RUNNER_TEMP/upload.keystore"
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+          cd android
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon
+
+      - name: Upload to Google Play internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.st.domination
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          mappingFile: android/app/build/outputs/mapping/release/mapping.txt
+          track: internal
+          status: ${{ inputs.status }}
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore"
