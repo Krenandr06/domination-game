@@ -99,6 +99,9 @@
   .mobile .chip .lbl{display:none}
   .mobile #hud button{min-width:36px;min-height:36px;padding:4px 8px}
   .mobile #hud{flex-wrap:wrap;row-gap:6px}
+  #hud .hl{display:contents}
+  .mobile #hud .hl{display:flex;align-items:center;gap:5px;position:fixed;left:calc(10px + var(--sal));bottom:calc(10px + var(--sab));max-width:calc(100% - 20px);pointer-events:none;z-index:5}
+  .mobile #hud .hl .title{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
   .mobile #hud .sp{flex:1 0 100%;height:0}   /* buttons drop to their own row so the labels fit */
   .mobile #hud .hb{font-size:16px;min-height:48px;padding:5px 10px;margin-left:auto}
   .mobile #hud .hb~.hb,.mobile #hud .popwrap{margin-left:0}
@@ -204,10 +207,12 @@
 </head>
 <body>
 <div id="hud">
+  <div class="hl">
   <span class="title" id="lvlName">Domination</span>
   <span class="chip"><i class="dot" style="background:#3d8bfd"></i><span class="lbl">You</span> <b id="sMine">0</b></span>
   <span class="chip"><i class="dot" id="dEnemy"></i><span class="lbl">Enemy</span> <b id="sEnemy">0</b></span>
   <span class="chip"><i class="dot" style="background:#f3e6c8"></i><span class="lbl">Territory</span> <b id="sNodes">0</b></span>
+  </div>
   <span class="sp"></span>
   <button id="bPause" class="hb" title="Pause (Space)"><span class="gl">❚❚</span> <span class="tx">Pause</span></button>
   <button id="bMenu" class="hb" title="Level select"><span class="gl">☰</span> <span class="tx">Menu</span></button>
