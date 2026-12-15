@@ -80,7 +80,8 @@ jobs:
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
           cd android
           chmod +x gradlew
-          ./gradlew :app:bundleRelease --no-daemon
+          # Retry: Maven repos occasionally rate-limit (429) CI runners.
+          for i in 1 2 3; do ./gradlew :app:bundleRelease --no-daemon && break; [ $i = 3 ] && exit 1; sleep 30; done
 
       - name: Upload to Google Play internal testing
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
