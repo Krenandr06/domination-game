@@ -532,15 +532,20 @@ const owned = k => career.owned[k] || 0;
 const starCount = bits => [1, 2, 4].filter(b => bits & b).length;
 const starText = bits => [1, 2, 4].map(b => bits & b ? '★' : '☆').join('');
 
+/* Applies shop purchases to a match. Incremental: g.applied remembers what is already in, so it can be called again
+   after buying (or refunding) from the menu mid-level and only the difference lands. */
 function applyBoons(g) {
-  const home = g.nodes[0];
-  home.troops += tierVal('troops');
-  g.mod.speed *= 1 + tierVal('boots') / 100;
-  g.mod.cost *= 1 - tierVal('mason') / 100;
-  if (owned('veteran') && g.L.canUpgrade) home.lvl = 1;
-  home.adj.filter(n => n.owner === 0).sort((a, b) => (a.type !== 'village') - (b.type !== 'village') || dist(home, a) - dist(home, b))
-    .slice(0, owned('outpost')).forEach(n => { n.owner = 1; n.troops = 8; });
-  if (g.perk) PERKS[g.perk].apply(g);
+  const home = g.nodes[0], was = g.applied || (g.applied = {});
+  const tier = (k, n) => n ? SHOP[k].tiers[n - 1] : 0, had = k => was[k] || 0;
+  home.troops += Math.max(0, tier('troops', owned('troops')) - tier('troops', had('troops')));
+  g.mod.speed *= (1 + tier('boots', owned('boots')) / 100) / (1 + tier('boots', had('boots')) / 100);
+  g.mod.cost *= (1 - tier('mason', owned('mason')) / 100) / (1 - tier('mason', had('mason')) / 100);
+  if (owned('veteran') && g.L.canUpgrade && home.lvl < 1) home.lvl = 1;
+  const more = owned('outpost') - had('outpost');
+  if (more > 0) home.adj.filter(n => n.owner === 0).sort((a, b) => (a.type !== 'village') - (b.type !== 'village') || dist(home, a) - dist(home, b))
+    .slice(0, more).forEach(n => { n.owner = 1; n.troops = 8; });
+  for (const k of ['troops', 'boots', 'mason', 'outpost']) was[k] = owned(k);
+  if (g.perk && !g.perkDone) { g.perkDone = true; PERKS[g.perk].apply(g); }
 }
 function rollOffer() {
   const keys = Object.keys(PERKS).filter(k => k !== 'builders' || unlocked >= UPGRADES_FROM);
@@ -824,7 +829,7 @@ function saveMatch() {
   if (!G || G.over || !G.time || testPlay()) return;
   const id = n => n ? n.id : null, flat = (x, y) => G.portrait ? [LW - y, x] : [x, y];   // squad positions are stored landscape
   save(MATCH, JSON.stringify({
-    li: G.li, custom: G.custom || null, sig: G.sig, time: G.time, lost: G.lost, mod: G.mod, perk: G.perk,
+    li: G.li, custom: G.custom || null, sig: G.sig, time: G.time, lost: G.lost, mod: G.mod, perk: G.perk, applied: G.applied || null,
     ai: Object.fromEntries(Object.entries(G.ai).map(([k, a]) => [k, a.t])),
     nodes: G.nodes.map(n => [n.owner, n.troops, n.lvl, n.dmg, n.acc, n.bt, n.cd, n.siege, n.supply, id(n.funnel), n.ft]),
     squads: G.squads.map(q => ({ owner: q.owner, n: q.n, i: q.i, t: q.t, dur: q.dur, pace: q.pace, share: q.share,
@@ -844,7 +849,8 @@ function resumeMatch() {
     beginLevel(C ? customTitle(C) : levelTitle(m.li));
     if (G.sig !== m.sig) throw new Error('the level has changed since it was saved');
     const at = i => G.nodes[i], turn = (x, y) => G.portrait ? [y, LW - x] : [x, y];
-    Object.assign(G, { time: m.time, lost: m.lost, mod: m.mod, perk: m.perk });
+    Object.assign(G, { time: m.time, lost: m.lost, mod: m.mod, perk: m.perk, perkDone: true });
+    if (m.applied || !G.custom || G.custom.boons) G.applied = m.applied || Object.fromEntries(['troops', 'boots', 'mason', 'outpost'].map(k => [k, owned(k)]));   // older saves: assume what's owned is already in
     for (const k in m.ai) G.ai[k].t = m.ai[k];
     m.nodes.forEach((v, i) => {
       const n = at(i);
@@ -1311,10 +1317,14 @@ function setShop(open) { $('shop').hidden = !open; $('levels').hidden = open; }
 function refundShop() {
   for (const k in career.owned) career.points += SHOP[k].cost.slice(0, owned(k)).reduce((a, b) => a + b, 0);
   career.owned = {}; saveCareer(); paintMenu();
+  liveBoons();
   if (G) G.nodes.forEach(n => { if (n.owner === 1) n.funnel = null; });   // a level in progress loses its supply lines too
 }
+/* a level already under way picks up what was bought or refunded in the shop */
+function liveBoons() { if (G && !G.over && G.applied) { applyBoons(G); updateHud(); } }
 function hideMenu() {
   if (G && G.time === 0) return restartLevel();          // not begun yet: rebuild so new purchases and perks apply
+  liveBoons();
   $('menu').style.display = 'none'; setPaused(false);
 }
 /* shop wares and perks: [sprite, centre x, bottom y, owner (default: you)] on a 24x20 canvas */
