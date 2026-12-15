@@ -4,7 +4,7 @@ buildscript {
     
     repositories {
         google()
-        maven { url 'https://maven-central.storage-googleapis.com/maven2/' }   // Google's Central mirror: avoids 429s
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }   // Google's Central mirror: avoids 429s
         mavenCentral()
     }
     dependencies {
@@ -21,7 +21,7 @@ apply from: "variables.gradle"
 allprojects {
     repositories {
         google()
-        maven { url 'https://maven-central.storage-googleapis.com/maven2/' }   // Google's Central mirror: avoids 429s
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }   // Google's Central mirror: avoids 429s
         mavenCentral()
     }
 }
