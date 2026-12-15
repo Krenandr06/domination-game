@@ -35,6 +35,7 @@
   button.on{background:var(--blue);border-color:var(--blue2);color:#fff}
   #wrap{flex:1;min-height:0;position:relative}
   #c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
+  #hud .hb{font-size:24px;padding:8px 18px;min-height:60px;white-space:nowrap;line-height:1.1}
   .ico{min-width:40px;padding:5px 10px;font-size:16px;line-height:1.1}
   .seg{display:inline-flex;gap:4px}
   .seg button{padding:5px 11px}
@@ -97,6 +98,7 @@
   .mobile .chip .dot{width:9px;height:9px}
   .mobile .chip .lbl{display:none}
   .mobile #hud button{min-width:36px;min-height:36px;padding:4px 8px}
+  .mobile #hud .hb{font-size:18px;min-height:54px;padding:6px 12px}
   .mobile #hud .sp{min-width:0}
   .mobile #settings{left:0;right:0;bottom:0;top:auto;width:auto;max-height:88dvh;display:block;border-radius:20px 20px 0 0;border-bottom:none;
     padding:10px 18px calc(18px + var(--sab));box-shadow:0 -10px 34px rgba(0,0,0,.35);transform:translateY(110%);transition:transform .22s ease}
@@ -203,10 +205,10 @@
   <span class="chip"><i class="dot" id="dEnemy"></i><span class="lbl">Enemy</span> <b id="sEnemy">0</b></span>
   <span class="chip"><i class="dot" style="background:#f3e6c8"></i><span class="lbl">Territory</span> <b id="sNodes">0</b></span>
   <span class="sp"></span>
-  <button id="bPause" class="ico" title="Pause (Space)">❚❚</button>
-  <button id="bMenu" title="Level select"><span class="d-only">Menu</span><span class="m-only">☰</span></button>
+  <button id="bPause" class="hb" title="Pause (Space)"><span class="gl">❚❚</span> <span class="tx">Pause</span></button>
+  <button id="bMenu" class="hb" title="Level select"><span class="gl">☰</span> <span class="tx">Menu</span></button>
   <span class="popwrap">
-    <button id="bSet" class="ico" title="Settings">⚙</button>
+    <button id="bSet" class="hb" title="Settings"><span class="gl">⚙</span> <span class="tx">Settings</span></button>
   </span>
 </div>
 <div id="wrap"><canvas id="c"></canvas><button id="bCall" title="Commander's Call (C)" hidden><canvas class="pix" data-ico="call" width="24" height="20"></canvas><span>Commander's Call</span></button></div>
@@ -1259,7 +1261,7 @@ function paintMenu() {
       <span class="nm">${L.name}</span><small>${L.foes.map(p => PERS[p].label).join(', ')}</small><span class="foes">${foes}<span class="lstars">${lock ? '' : starText(bits)}</span></span></button>`;
   });
   $('lvlGrid').innerHTML = h;
-  $('lvlGrid').querySelectorAll('[data-l]').forEach(b => b.onclick = () => startLevel(+b.dataset.l));
+  $('lvlGrid').querySelectorAll('[data-l]').forEach(b => b.onclick = () => (G && !G.over && !G.custom && G.li === +b.dataset.l && G.time) ? hideMenu() : startLevel(+b.dataset.l));
   $('mScore').textContent = `★ ${total}/${LEVELS.length * 3} · ${career.points} points`;
   paintCustom();
   $('mPerks').innerHTML = perkCards();
@@ -2036,7 +2038,7 @@ diffKey = load('dom_diff', 'normal'); if (!DIFFS[diffKey]) diffKey = 'normal';
 setDiff(diffKey, false);
 document.querySelectorAll('#settings .dif').forEach(b => b.onclick = () => setDiff(b.dataset.d, true));
 document.querySelectorAll('#menuDiff .dif').forEach(b => b.onclick = () => setDiff(b.dataset.d, false));
-function setPaused(v) { paused = v; $('bPause').textContent = paused ? '▶' : '❚❚'; $('bPause').title = paused ? 'Resume (Space)' : 'Pause (Space)'; }
+function setPaused(v) { paused = v; $('bPause').innerHTML = paused ? '<span class="gl">▶</span> <span class="tx">Play</span>' : '<span class="gl">❚❚</span> <span class="tx">Pause</span>'; $('bPause').title = paused ? 'Resume (Space)' : 'Pause (Space)'; }
 function togglePause() { setPaused(!paused); }
 $('bPause').onclick = togglePause;
 $('bRestart').onclick = () => { $('settings').classList.remove('open'); if (G) restartLevel(); };
